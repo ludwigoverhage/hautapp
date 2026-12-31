@@ -26,7 +26,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:800;padding:0;margin-bot
 label{font-weight:800;display:block;margin:0 0 6px}
 input[type=text],textarea{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--card);margin:0 0 16px;min-height:46px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-.go{background:var(--acc);color:var(--on);border:0;border-radius:99px;padding:12px 24px;font-weight:800;flex:1}
+.go{white-space:nowrap;background:var(--acc);color:var(--on);border:0;border-radius:99px;padding:12px 24px;font-weight:800;flex:1}
 .go:disabled{opacity:.4;cursor:default}
 .alt{background:none;border:2px solid var(--ink);border-radius:99px;padding:10px 20px;font-weight:600}
 .txt{background:none;border:0;text-decoration:underline;padding:8px 0}
@@ -45,3 +45,5 @@ nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid va
 nav button{flex:1;max-width:160px;background:none;border:0;border-radius:12px;font-weight:600;font-size:15px;padding:10px 2px}nav button[aria-current=page]{background:var(--tint);color:var(--acc);font-weight:800}
 .ph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
 .log{border-top:1px solid var(--line);padding:10px 0}pre{white-space:pre-wrap;font:15px/1.5 inherit;font-family:inherit;margin:0}
+
+textarea{width:100%;font:inherit;resize:vertical}mark{background:var(--ink);color:var(--bg);border-radius:5px;padding:1px 5px;font-weight:700}.inci{font-size:15px;overflow-wrap:anywhere}summary{font-weight:800;cursor:pointer}details[open] summary{margin-bottom:10px}

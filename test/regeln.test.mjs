@@ -1,15 +1,37 @@
 // Start: node --test
 import test from 'node:test';import assert from 'node:assert/strict';
-import {S,C,P} from '../produkte.js';import {rank,base,active,steps,add} from '../regeln.js';
-const A=o=>({c:'unrein',area:'gesicht',type:'normal',react:'nein',avoid:[],flags:[],preg:'nein',rx:'nein',...o});
-test('unverträgliche Stoffe werden nie empfohlen, auch nicht als Begleitpflege',()=>{
- for(const c in C)for(const type of['trocken','normal','misch','oelig'])for(const react of['ja','nein'])for(const [x] of S)for(const [y] of S){
-  const a=A({c,type,react,avoid:[x,y]});for(const p of[...rank(a),base(a)].filter(Boolean))assert.ok(!p.has.includes(x)&&!p.has.includes(y),p.n)}});
-test('Schwangerschaft, Rezeptmittel und Körper',()=>{
- for(const c in C){assert.ok(rank(A({c,preg:'ja'})).every(p=>!p.preg));assert.ok(rank(A({c,rx:'ja'})).every(p=>!p.act));assert.ok(rank(A({c,area:'koerper'})).every(p=>p.body))}});
+import {C,P,pr} from '../produkte.js';import {rank,base,suns,active,steps,add,block,wait,due,other} from '../regeln.js';
+import {S,parse,has,hits,term,unknown} from '../stoffe.js';
+const A=o=>({c:'unrein',area:'gesicht',type:'normal',react:'nein',avoid:[],other:'',flags:[],preg:'nein',rx:'nein',...o}),AREA=['gesicht','koerper'];
+test('unverträgliche Stoffe werden nie empfohlen, auch nicht als Pflege oder Sonnenschutz',()=>{
+ for(const area of AREA)for(const c in C)for(const react of['ja','nein'])for(const [x] of S)for(const [y] of S){
+  const a=A({c,area,react,avoid:[x,y]});for(const p of[...rank(a),base(a),...suns(a)].filter(Boolean))assert.ok(!p.has.includes(x)&&!p.has.includes(y),p.n)}});
+test('jedes Hautproblem hat im Gesicht und am Körper eine Empfehlung, auch ohne Fettalkohole',()=>{
+ for(const area of AREA){for(const c in C)assert.ok(rank(A({c,area})).length>1,c+area);for(const c of['trocken','empf'])for(const [x] of S)assert.ok(rank(A({c,area,avoid:[x]})).length,c+area+x);
+  for(const [x] of S)assert.ok(suns(A({area,avoid:[x]})).length,'Sonne '+area+x)}});
+test('Schwangerschaft, Rezeptmittel, Gesicht und Körper',()=>{
+ for(const c in C){assert.ok(rank(A({c,preg:'ja'})).every(p=>!p.preg));assert.ok(rank(A({c,rx:'ja'})).every(p=>!p.act));assert.ok(rank(A({c,area:'koerper'})).every(p=>p.body));assert.ok(rank(A({c})).every(p=>p.face))}
+ for(const p of P)if(p.list.some(x=>/^salicylic acid$|retinyl|thiazolyl/i.test(x)))assert.ok(p.preg,p.n)});
+test('frei eingetippte Stoffe werden aussortiert',()=>{
+ const no=(o,id)=>assert.ok(block(pr(id),A({other:o})).some(t=>t.startsWith('Enthält')),o+' '+id);
+ no('Mandelöl','isana');no('Soja','sunmin');no('Panthenol','cica');no('Kamille','bhabody');no('Paraffin','bioderma');no('PEG','lipikar');no('Glycerin, Nüsse','isana');no('Linalool','linola');no('Parfüm','eff');no('Harnstoff','urea');no('Silikone','cerave');no('Zitronensäure','avene');
+ assert.ok(term('Teebaumöl').known);assert.equal(hits(parse('Aqua, Glycerin, Melaleuca Alternifolia Leaf Oil'),A({other:'Teebaumöl'})).length,1);
+ assert.deepEqual(unknown(A({other:'Teebaumöl, Quatschstoff und Soja'})),['Quatschstoff'])});
+test('Listen von der Packung werden gelesen',()=>{
+ assert.deepEqual(parse('INGREDIENTS: Aqua, 1,2-Hexanediol, Cetearyl\nAlcohol, Parfum*.'),['Aqua','1,2-Hexanediol','Cetearyl Alcohol','Parfum']);
+ const h=t=>has(parse(t));
+ assert.deepEqual(h('Aqua • Cetyl Alcohol • Parfum'),['duft','fett']);assert.deepEqual(h('Aqua, Glycerin, Phenoxy-\nethanol, Citric Acid'),['phen']);
+ assert.deepEqual(h('Wasser\nHarnstoff\nCetylstearylalkohol\nEthanol'),['urea','fett','alk']);
+ assert.deepEqual(h('Aqua, Diazolidinyl Urea, Zea Mays Starch, Triethanolamine, Formalic Acid'),[]);
+ assert.deepEqual(h('AQUA, ALCOHOL, LANOLIN, METHYLPARABEN, PROPYLENE GLYCOL, CERA ALBA'),['wachs','alk','lan','par','pg'])});
 test('Wirkstoff startet langsam und pausiert nach einer Reaktion',()=>{
  const st={pick:'eff',start:'2026-12-31',pause:false,a:A()},n=f=>[...Array(7)].filter((_,i)=>active(st,add(st.start,f+i))).length;
- assert.equal(n(0),3);assert.ok(n(14)<=4);assert.equal(n(28),7);
+ assert.equal(n(0),3);assert.ok(n(14)<=4);assert.equal(n(28),7);assert.ok(steps(st,st.start).find(s=>s[0]==='sun')[2].sun);
  st.pause=true;assert.equal(n(28),0);assert.ok(steps(st,st.start).every(s=>s[2].id!=='eff'));
  const m={...st,pick:'avene'};assert.equal(steps(m,st.start).length,0)});
-test('jedes Produkt ist vollständig',()=>{for(const p of P){assert.match(p.url,/^https:/);assert.ok(p.has.every(h=>S.some(s=>s[0]===h)));assert.ok(p.freq&&p.why)}});
+test('Nachfrage kommt erst nach der Wartezeit und nicht in der Pause',()=>{
+ const st={pick:'eff',start:'2026-12-31',check:add('2026-12-31',wait(pr('eff'),'unrein')),pause:false};
+ assert.ok(!due(st,'2027-02-10'));assert.ok(due(st,'2027-02-11'));assert.ok(!due({...st,pause:true},'2027-02-11'));
+ const a=A(),f=rank(a)[0];assert.notEqual(rank(a,[f.id])[0].id,f.id);assert.equal(other(a,'bha').id,'aze');assert.ok(!['bha','aze'].includes(other(a,'bha',['aze']).id))});
+test('jedes Produkt ist vollständig',()=>{assert.equal(new Set(P.map(p=>p.id)).size,P.length);
+ for(const p of P){assert.match(p.url,/^https:/);assert.ok(p.list.length&&p.why&&p.wo&&(p.face||p.body));assert.ok(p.sun||p.freq);assert.ok(!p.preis||p.ml);if(p.fit.trocken||p.fit.empf)assert.ok(p.am||p.pm)}});
