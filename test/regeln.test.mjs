@@ -91,10 +91,13 @@ test('eigene Cremes stehen im Wochenplan, unverträgliche nicht',()=>{
  assert.deepEqual(n(ST({},[SAL,PFL,SON])),['M:Creme','M:Sonnenfluid','A:Peeling','A:Creme']);assert.deepEqual(n(ST({avoid:['fett']},[PFL])),[]);
  const p=n(ST({},[SAL,PFL,SON],{pick:'eff'}));assert.deepEqual(p,['M:Creme','M:Sonnenfluid','A:'+pr('eff').n,'A:Creme']);
  assert.deepEqual(M.schedule(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort(),steps(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort())});
-test('POD: weniger Produkte, keine abdichtende Pflege, eigene Note',()=>{
+test('POD-Neigung: weiter Cremes, aber ohne typische Auslöser, eigene Note',()=>{
  const l=t=>pod(parse(t)).n;assert.equal(l('Aqua, Glycerin, Squalane, Panthenol'),10);assert.ok(l('Aqua, Petrolatum, Paraffinum Liquidum, Glycerin')<=6);assert.ok(l('Aqua, Paraffinum Liquidum, Glycerin, Parfum')<=POD);assert.ok(l('Aqua, Glycerin, Titanium Dioxide')<10);
  const V=I('Fettcreme','Aqua, Paraffinum Liquidum, Cera Microcristallina, Glycerin, Parfum'),s=ST({pod:true},[V,PFL,SAL,SON,I('Hyaluron Serum','Aqua, Glycerin, Sodium Hyaluronate'),I('Foundation','Aqua, Dimethicone, Talc')]);
- assert.deepEqual(inUse(s),['Creme','Sonnenfluid']);assert.match(why(s,'Fettcreme'),/POD/);assert.match(why(s,'Foundation'),/Risiko/);assert.match(why(s,'Hyaluron Serum'),/so wenige/);assert.match(why(s,'Peeling'),/POD/);
+ assert.deepEqual(inUse(s),['Hyaluron Serum','Creme','Sonnenfluid']);assert.match(why(s,'Fettcreme'),/POD/);assert.match(why(s,'Peeling'),/POD/);assert.match(M.closet(s).other[0].why,/selten/);
+ assert.match(M.gaps(ST({pod:true},[V,SON])).map(g=>g.t).join(),/Pflege, die zu deiner POD/);
+ for(const c of Object.keys(C))for(const react of['ja','nein'])for(const [x] of S){const o={c:[c],react,avoid:[x]},a=A({...o,pod:true});assert.equal(rank(a).length,rank(A(o)).length);assert.ok(base(a),c+x+' ohne Pflege')}
+ for(const c of Object.keys(C)){const a=A({c:[c],pod:true});assert.ok(pod(base(a).list).n>7&&pod(suns(a)[0].list).n>7,c)}
  for(const c of Object.keys(C)){const a=A({c:[c],pod:true});for(const p of[rank(a)[0],base(a),suns(a)[0]])assert.ok(pod(p.list).n>POD,c+' '+p.id+' '+pod(p.list).n)}
  assert.equal(rank(A({c:['unrein'],pod:true}))[0].id,'aze')});
 test('Strichcode und Name finden Produkte in den lokalen Daten',async()=>{
