@@ -39,10 +39,10 @@ test('jedes Produkt ist vollständig',()=>{assert.equal(new Set(P.map(p=>p.id)).
  for(const p of P){assert.match(p.url,/^https:/);assert.ok(p.list.length&&p.why&&p.wo&&(p.face||p.body));assert.ok(p.sun||p.freq);assert.ok(!p.preis||p.ml);if(p.fit.trocken||p.fit.empf)assert.ok(p.am||p.pm)}});
 test('mehrere Hautprobleme: Wirkstoff plus passende Pflege, immer ohne unverträgliche Stoffe',()=>{
  const k=Object.keys(C);
- for(let m=1;m<16;m++)for(const area of AREA)for(const [x] of[['-'],...S]){const c=k.filter((_,i)=>m>>i&1),a=A({c,area,avoid:x==='-'?[]:[x]}),r=rank(a),b=base(a);
+ for(let m=1;m<2**k.length;m++)for(const area of AREA)for(const [x] of[['-'],...S]){const c=k.filter((_,i)=>m>>i&1),a=A({c,area,avoid:x==='-'?[]:[x]}),r=rank(a),b=base(a);
   for(const p of[...r,b].filter(Boolean))assert.ok(!p.has.includes(x)&&(area==='koerper'?p.body:p.face));
   if(c.some(y=>['trocken','empf'].includes(y))||x==='-')assert.ok(r.length,c+area+x);
-  if(x==='-'&&c.some(y=>['unrein','flecken'].includes(y)))assert.ok(r[0].act)}
+  if(x==='-'&&c.some(y=>['unrein','flecken','fettig'].includes(y)))assert.ok(r[0].act)}
  assert.equal(rank(A({c:['unrein','flecken']}))[0].id,'aze');assert.equal(rank(A({c:['unrein','flecken'],area:'koerper'}))[0].id,'dermbody');
  assert.ok(base(A({c:['unrein','trocken']})).fit.trocken);assert.ok(sens(A({c:['unrein','empf']})));
  assert.ok(!rank(A({c:['unrein','empf'],rx:'ja'}))[0].act);assert.deepEqual(cs({c:'empf'}),['empf'])});
@@ -57,3 +57,6 @@ test('Note liegt zwischen 1 und 10 und folgt den Regeln',()=>{const n=t=>rate(pa
  const g='Aqua, Glycerin, Squalane, Panthenol, Ceramide NP';assert.ok(n(g)>=8);assert.ok(n(g+', Parfum, Limonene')<n(g));
  assert.ok(n('Aqua, Alcohol Denat., Isopropyl Palmitate, Parfum, Limonene, Linalool, Methylisothiazolinone')<=2);
  assert.ok(rate(parse('Aqua, Sodium Laureth Sulfate, Cocamidopropyl Betaine, Glycerin')).wash)});
+test('fettige Haut bekommt etwas gegen Glanz und mattierenden Sonnenschutz',()=>{
+ for(const area of AREA)for(const [x] of S)assert.ok(rank(A({c:['fettig'],area,avoid:[x]})).length,area+x);
+ assert.equal(rank(A({c:['fettig']}))[0].id,'tonia');assert.equal(suns(A({c:['fettig']}))[0].id,'sunoil');assert.ok(rank(A({c:['fettig'],rx:'ja'})).length);assert.ok(rank(A({c:['fettig'],preg:'ja'}))[0].act)});
