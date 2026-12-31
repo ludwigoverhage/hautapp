@@ -3,6 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {C,P,pr} from '../produkte.js';import {rank,base,suns,active,steps,add,block,wait,due,other,cs,sens} from '../regeln.js';
 import {triggers} from '../ausloeser.js';
 import {rate} from '../note.js';
+import * as M from '../meine.js';import * as F from '../suche.js';import {readFileSync} from 'node:fs';
 import {S,parse,has,hits,term,unknown,fix} from '../stoffe.js';
 const A=o=>({c:'unrein',area:'gesicht',type:'normal',react:'nein',avoid:[],other:'',flags:[],preg:'nein',rx:'nein',...o}),AREA=['gesicht','koerper'];
 test('unverträgliche Stoffe werden nie empfohlen, auch nicht als Pflege oder Sonnenschutz',()=>{
@@ -60,3 +61,23 @@ test('Note liegt zwischen 1 und 10 und folgt den Regeln',()=>{const n=t=>rate(pa
 test('fettige Haut bekommt etwas gegen Glanz und mattierenden Sonnenschutz',()=>{
  for(const area of AREA)for(const [x] of S)assert.ok(rank(A({c:['fettig'],area,avoid:[x]})).length,area+x);
  assert.equal(rank(A({c:['fettig']}))[0].id,'tonia');assert.equal(suns(A({c:['fettig']}))[0].id,'sunoil');assert.ok(rank(A({c:['fettig'],rx:'ja'})).length);assert.ok(rank(A({c:['fettig'],preg:'ja'}))[0].act)});
+const I=(n,t,o={})=>({u:n,n,list:parse(t),use:1,am:0,pm:1,...o}),ST=(a,mine,o={})=>({a:A(a),mine,pick:null,start:'2026-12-31',pause:false,...o});
+const SAL=I('Peeling','Aqua, Butylene Glycol, Salicylic Acid, Glycerin'),RET=I('Nachtserum','Aqua, Squalane, Glycerin, Retinol'),PFL=I('Creme','Aqua, Glycerin, Squalane, Panthenol, Cetearyl Alcohol',{am:1}),SON=I('Sonnenfluid','Aqua, Ethylhexyl Triazone, Butyl Methoxydibenzoylmethane, Glycerin',{am:1,pm:0});
+test('eigene Cremes: Rollen, Warnungen und Lücken',()=>{
+ assert.deepEqual([SAL,RET,PFL,SON,I('Waschgel','Aqua, Sodium Laureth Sulfate, Cocamidopropyl Betaine')].map(M.role),['wirk','wirk','pflege','sonne','wasch']);
+ assert.deepEqual(M.strong(I('Lotion','Aqua, Glycerin, Squalane, Panthenol, Cetearyl Alcohol, Dimethicone, Xanthan Gum, Tocopherol, Lactic Acid')),[]);
+ assert.match(M.warnings(ST({},[SAL,RET])).join(),/Nimm nur eins/);assert.equal(M.warnings(ST({},[SAL,PFL,SON])).length,0);
+ assert.match(M.warnings(ST({avoid:['fett']},[PFL])).join(),/verträgst du nicht/);assert.match(M.warnings(ST({preg:'ja'},[RET])).join(),/Schwangerschaft/);assert.match(M.warnings(ST({rx:'ja'},[SAL])).join(),/verschrieben/);
+ assert.match(M.warnings(ST({},[SAL],{pick:'eff'})).join(),/nur die Empfehlung/);
+ assert.deepEqual(M.gaps(ST({},[SAL])).map(x=>x.t),['Pflege','Sonnenschutz für tagsüber']);assert.equal(M.gaps(ST({},[SAL,PFL,SON])).length,0);
+ assert.equal(M.covers(ST({},[SAL]),'unrein').length,1);assert.equal(M.covers(ST({avoid:['bha']},[SAL]),'unrein').length,0)});
+test('eigene Cremes stehen im Wochenplan, unverträgliche nicht',()=>{
+ const n=(s,k='2026-12-31')=>M.schedule(s,k).map(x=>x[1][0]+':'+x[2].n);
+ assert.deepEqual(n(ST({},[SAL,PFL,SON])),['M:Creme','M:Sonnenfluid','A:Peeling','A:Creme']);assert.deepEqual(n(ST({avoid:['fett']},[PFL])),[]);
+ const p=n(ST({},[SAL,PFL,SON],{pick:'eff'}));assert.deepEqual(p,['M:Creme','M:Sonnenfluid','A:'+pr('eff').n,'A:Creme']);
+ assert.deepEqual(M.schedule(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort(),steps(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort());
+ const keys=M.schedule(ST({},[PFL,SON]),'2026-12-31').map(x=>x[0]);assert.equal(new Set(keys).size,keys.length)});
+test('Strichcode und Name finden Produkte in den lokalen Daten',async()=>{
+ const f=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>JSON.parse(readFileSync(new URL('../daten/obf.json',import.meta.url)))});await F.load();globalThis.fetch=f;
+ const o=F.byCode('3337875518451');assert.match(o.n,/Effaclar/);assert.ok(F.stoffe(o).includes('Niacinamide'));assert.equal(F.byCode('0072140005467').n,'Nivea Creme');assert.equal(F.byCode('4000000000000'),undefined);
+ assert.equal(F.find('cerave feuchtigkeitscr')[0].id,'cerave');assert.equal(F.guess('LA ROCHE-POSAY\nEFFACLAR\nDUO+M')[0].id,'eff');assert.equal(F.find('xqzzy').length,0)});

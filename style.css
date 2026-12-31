@@ -24,7 +24,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fo
 .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
 fieldset{border:0;padding:0;margin:0}legend{font-weight:800;padding:0;margin-bottom:9px}
 label{font-weight:800;display:block;margin:0 0 6px}
-input[type=text],textarea{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--card);margin:0 0 16px;min-height:46px}
+input[type=text],input[type=search],textarea{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--card);margin:0 0 16px;min-height:46px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .go{white-space:nowrap;background:var(--acc);color:var(--on);border:0;border-radius:99px;padding:12px 24px;font-weight:800;flex:1}
 .go:disabled{opacity:.4;cursor:default}
@@ -50,3 +50,5 @@ textarea{width:100%;font:inherit;resize:vertical}mark{background:var(--ink);colo
 #pack{position:absolute;opacity:0;width:1px;height:1px}.pic{display:inline-block;margin-bottom:10px;cursor:pointer;background:var(--acc);border-color:var(--acc);color:var(--on)}.pic:has(+#pack:focus-visible){outline:3px solid var(--ink);outline-offset:2px}#ostat:has(b:empty){display:none}.own{margin:10px 0 0}
 .note{border:2px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}.note p:last-child{margin:0}.score{display:flex;gap:18px;align-items:center;margin-bottom:12px}.score span:first-child b{font-size:44px;line-height:1;color:var(--acc)}
 .big:last-child:nth-child(odd){grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;padding:0}.big:last-child:nth-child(odd) span{padding:0 14px}
+.hit{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 0}.hit b,.hit .s{display:block}#plist:not(:empty){margin-bottom:14px}#pcheck{scroll-margin-top:12px}.note ul{margin-bottom:0}
+li .txt{text-align:left;padding:2px 0}#pcheck .chips{margin-bottom:14px}
