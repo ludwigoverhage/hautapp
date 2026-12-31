@@ -1,5 +1,5 @@
 // Bei jeder Änderung an der App die Nummer erhöhen.
-const V='hautapp-8',F=['./','style.css','app.js','produkte.js','regeln.js','stoffe.js','ausloeser.js','note.js','foto.js','suche.js','meine.js','fonts/figtree.woff2','manifest.webmanifest','icons/192.png','icons/512.png','icons/180.png'];
+const V='hautapp-9',F=['./','style.css','app.js','produkte.js','regeln.js','stoffe.js','ausloeser.js','note.js','foto.js','suche.js','meine.js','fonts/figtree.woff2','manifest.webmanifest','icons/192.png','icons/512.png','icons/180.png'];
 const G='gross-1'; // Texterkennung, Strichcode, Produktdaten: Nummer erhöhen, wenn sich diese Dateien ändern
 addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==G).map(x=>caches.delete(x)))).then(()=>clients.claim())));
