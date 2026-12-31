@@ -1,7 +1,8 @@
 // Start: node --test
 import test from 'node:test';import assert from 'node:assert/strict';
-import {C,P,pr} from '../produkte.js';import {rank,base,suns,active,steps,add,block,wait,due,other} from '../regeln.js';
-import {S,parse,has,hits,term,unknown} from '../stoffe.js';
+import {C,P,pr} from '../produkte.js';import {rank,base,suns,active,steps,add,block,wait,due,other,cs,sens} from '../regeln.js';
+import {triggers} from '../ausloeser.js';
+import {S,parse,has,hits,term,unknown,fix} from '../stoffe.js';
 const A=o=>({c:'unrein',area:'gesicht',type:'normal',react:'nein',avoid:[],other:'',flags:[],preg:'nein',rx:'nein',...o}),AREA=['gesicht','koerper'];
 test('unverträgliche Stoffe werden nie empfohlen, auch nicht als Pflege oder Sonnenschutz',()=>{
  for(const area of AREA)for(const c in C)for(const react of['ja','nein'])for(const [x] of S)for(const [y] of S){
@@ -35,3 +36,18 @@ test('Nachfrage kommt erst nach der Wartezeit und nicht in der Pause',()=>{
  const a=A(),f=rank(a)[0];assert.notEqual(rank(a,[f.id])[0].id,f.id);assert.equal(other(a,'bha').id,'aze');assert.ok(!['bha','aze'].includes(other(a,'bha',['aze']).id))});
 test('jedes Produkt ist vollständig',()=>{assert.equal(new Set(P.map(p=>p.id)).size,P.length);
  for(const p of P){assert.match(p.url,/^https:/);assert.ok(p.list.length&&p.why&&p.wo&&(p.face||p.body));assert.ok(p.sun||p.freq);assert.ok(!p.preis||p.ml);if(p.fit.trocken||p.fit.empf)assert.ok(p.am||p.pm)}});
+test('mehrere Hautprobleme: Wirkstoff plus passende Pflege, immer ohne unverträgliche Stoffe',()=>{
+ const k=Object.keys(C);
+ for(let m=1;m<16;m++)for(const area of AREA)for(const [x] of[['-'],...S]){const c=k.filter((_,i)=>m>>i&1),a=A({c,area,avoid:x==='-'?[]:[x]}),r=rank(a),b=base(a);
+  for(const p of[...r,b].filter(Boolean))assert.ok(!p.has.includes(x)&&(area==='koerper'?p.body:p.face));
+  if(c.some(y=>['trocken','empf'].includes(y))||x==='-')assert.ok(r.length,c+area+x);
+  if(x==='-'&&c.some(y=>['unrein','flecken'].includes(y)))assert.ok(r[0].act)}
+ assert.equal(rank(A({c:['unrein','flecken']}))[0].id,'aze');assert.equal(rank(A({c:['unrein','flecken'],area:'koerper'}))[0].id,'dermbody');
+ assert.ok(base(A({c:['unrein','trocken']})).fit.trocken);assert.ok(sens(A({c:['unrein','empf']})));
+ assert.ok(!rank(A({c:['unrein','empf'],rx:'ja'}))[0].act);assert.deepEqual(cs({c:'empf'}),['empf'])});
+test('Auslöser: gemeinsame Stoffe ohne die gut vertragenen',()=>{
+ const p=(n,t)=>({n,list:parse(t)}),b=[p('A','Aqua, Glycerin, Limonene, Panthenol, Squalane'),p('B','Water, Glycerin, Parfum, Panthenol, Squalane'),p('C','Aqua, Urea, Linalool')],t=triggers(b,[p('G','Aqua, Squalane')]);
+ assert.equal(t.sus[0].k,'duft');assert.equal(t.sus[0].bad.length,3);assert.deepEqual(t.sus.map(x=>x.name),['Duftstoffe / Parfum','Panthenol']);assert.ok(t.ok.some(x=>x.name==='Squalane'));assert.ok(t.fill.some(x=>x.name==='Glycerin'));
+ assert.equal(triggers(b.slice(0,1),[]).sus.length,0)});
+test('Lesefehler vom Foto werden korrigiert, Reizstoffe bleiben erhalten',()=>{
+ assert.deepEqual(fix(['Glycerln','Cetearyl Alcoho1','Phenoxyethano','Xanthan Gurn','Linalool','Quatsch']),['Glycerin','Cetearyl Alcohol','Phenoxyethanol','Xanthan Gum','Linalool','Quatsch'])});
