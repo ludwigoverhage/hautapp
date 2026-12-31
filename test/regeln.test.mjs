@@ -2,6 +2,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {C,P,pr} from '../produkte.js';import {rank,base,suns,active,steps,add,block,wait,due,other,cs,sens} from '../regeln.js';
 import {triggers} from '../ausloeser.js';
+import {rate} from '../note.js';
 import {S,parse,has,hits,term,unknown,fix} from '../stoffe.js';
 const A=o=>({c:'unrein',area:'gesicht',type:'normal',react:'nein',avoid:[],other:'',flags:[],preg:'nein',rx:'nein',...o}),AREA=['gesicht','koerper'];
 test('unverträgliche Stoffe werden nie empfohlen, auch nicht als Pflege oder Sonnenschutz',()=>{
@@ -51,3 +52,8 @@ test('Auslöser: gemeinsame Stoffe ohne die gut vertragenen',()=>{
  assert.equal(triggers(b.slice(0,1),[]).sus.length,0)});
 test('Lesefehler vom Foto werden korrigiert, Reizstoffe bleiben erhalten',()=>{
  assert.deepEqual(fix(['Glycerln','Cetearyl Alcoho1','Phenoxyethano','Xanthan Gurn','Linalool','Quatsch']),['Glycerin','Cetearyl Alcohol','Phenoxyethanol','Xanthan Gum','Linalool','Quatsch'])});
+test('Note liegt zwischen 1 und 10 und folgt den Regeln',()=>{const n=t=>rate(parse(t)).n;
+ for(const p of P){const r=rate(p.list);assert.ok(Number.isInteger(r.n)&&r.n>=1&&r.n<=10&&r.wort,p.n)}
+ const g='Aqua, Glycerin, Squalane, Panthenol, Ceramide NP';assert.ok(n(g)>=8);assert.ok(n(g+', Parfum, Limonene')<n(g));
+ assert.ok(n('Aqua, Alcohol Denat., Isopropyl Palmitate, Parfum, Limonene, Linalool, Methylisothiazolinone')<=2);
+ assert.ok(rate(parse('Aqua, Sodium Laureth Sulfate, Cocamidopropyl Betaine, Glycerin')).wash)});
