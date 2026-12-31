@@ -3,7 +3,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {C,P,pr} from '../produkte.js';import {rank,base,suns,active,steps,add,block,wait,due,other,cs,sens} from '../regeln.js';
 import {triggers} from '../ausloeser.js';
 import {rate} from '../note.js';
-import * as M from '../meine.js';import * as F from '../suche.js';import {readFileSync} from 'node:fs';
+import * as M from '../meine.js';
+import {pod,POD} from '../pod.js';import * as F from '../suche.js';import {readFileSync} from 'node:fs';
 import {S,parse,has,hits,term,unknown,fix} from '../stoffe.js';
 const A=o=>({c:'unrein',area:'gesicht',type:'normal',react:'nein',avoid:[],other:'',flags:[],preg:'nein',rx:'nein',...o}),AREA=['gesicht','koerper'];
 test('unverträgliche Stoffe werden nie empfohlen, auch nicht als Pflege oder Sonnenschutz',()=>{
@@ -63,20 +64,39 @@ test('fettige Haut bekommt etwas gegen Glanz und mattierenden Sonnenschutz',()=>
  assert.equal(rank(A({c:['fettig']}))[0].id,'tonia');assert.equal(suns(A({c:['fettig']}))[0].id,'sunoil');assert.ok(rank(A({c:['fettig'],rx:'ja'})).length);assert.ok(rank(A({c:['fettig'],preg:'ja'}))[0].act)});
 const I=(n,t,o={})=>({u:n,n,list:parse(t),use:1,am:0,pm:1,...o}),ST=(a,mine,o={})=>({a:A(a),mine,pick:null,start:'2026-12-31',pause:false,...o});
 const SAL=I('Peeling','Aqua, Butylene Glycol, Salicylic Acid, Glycerin'),RET=I('Nachtserum','Aqua, Squalane, Glycerin, Retinol'),PFL=I('Creme','Aqua, Glycerin, Squalane, Panthenol, Cetearyl Alcohol',{am:1}),SON=I('Sonnenfluid','Aqua, Ethylhexyl Triazone, Butyl Methoxydibenzoylmethane, Glycerin',{am:1,pm:0});
-test('eigene Cremes: Rollen, Warnungen und Lücken',()=>{
- assert.deepEqual([SAL,RET,PFL,SON,I('Waschgel','Aqua, Sodium Laureth Sulfate, Cocamidopropyl Betaine')].map(M.role),['wirk','wirk','pflege','sonne','wasch']);
+const why=(s,n)=>M.closet(s).skip.find(e=>e.x.n===n)?.why||'',inUse=s=>M.closet(s).use.map(e=>e.x.n);
+test('Schrank: Aufgaben, Stellen, Aussortieren und Lücken',()=>{
+ assert.deepEqual([SAL,RET,PFL,SON,I('Waschgel','Aqua, Sodium Laureth Sulfate, Cocamidopropyl Betaine'),I('Hyaluron Serum','Aqua, Glycerin, Sodium Hyaluronate'),I('Tonerde Maske','Aqua, Kaolin, Glycerin')].map(M.role),['wirk','wirk','pflege','sonne','wasch','serum','maske']);
  assert.deepEqual(M.strong(I('Lotion','Aqua, Glycerin, Squalane, Panthenol, Cetearyl Alcohol, Dimethicone, Xanthan Gum, Tocopherol, Lactic Acid')),[]);
- assert.match(M.warnings(ST({},[SAL,RET])).join(),/Nimm nur eins/);assert.equal(M.warnings(ST({},[SAL,PFL,SON])).length,0);
- assert.match(M.warnings(ST({avoid:['fett']},[PFL])).join(),/verträgst du nicht/);assert.match(M.warnings(ST({preg:'ja'},[RET])).join(),/Schwangerschaft/);assert.match(M.warnings(ST({rx:'ja'},[SAL])).join(),/verschrieben/);
- assert.match(M.warnings(ST({},[SAL],{pick:'eff'})).join(),/nur die Empfehlung/);
+ const z=n=>M.zone(I(n,'Aqua, Glycerin, Squalane'));assert.deepEqual(['Balea Bodylotion Kokos','Trend !T Up Concealer 18h','Balea Augencreme','Balea Kinder Duschgel & Shampoo','Balea Gesichtscreme','Anthelios Face & Body','Nivea Creme','Augen Make-up Entferner','Elkos Lippenpflege'].map(z),['koerper','makeup','augen','haar','gesicht',null,null,'gesicht','lippen']);
+ {const k=M.closet(ST({},[SAL,RET])).skip;assert.equal(k.length,1);assert.match(k[0].why,/nur einen Wirkstoff/)}assert.deepEqual(M.closet(ST({},[SAL,PFL,SON])).skip,[]);
+ assert.match(why(ST({avoid:['fett']},[PFL]),'Creme'),/verträgst du nicht/);assert.match(why(ST({preg:'ja'},[RET]),'Nachtserum'),/Schwangerschaft/);assert.match(why(ST({rx:'ja'},[SAL]),'Peeling'),/verschrieben/);
+ assert.match(why(ST({},[SAL],{pick:'eff'}),'Peeling'),/nur einen Wirkstoff/);assert.match(why(ST({},[{...PFL,ok:0}]),'Creme'),/nicht vertragen/);assert.match(why(ST({c:['trocken']},[SAL,PFL]),'Peeling'),/Passt nicht/);
  assert.deepEqual(M.gaps(ST({},[SAL])).map(x=>x.t),['Pflege','Sonnenschutz für tagsüber']);assert.equal(M.gaps(ST({},[SAL,PFL,SON])).length,0);
+ assert.match(M.gaps(ST({},[PFL,SON,SAL,I('Mascara','Aqua, Cera Alba, Glycerin')]))[0].t,/Reinigung/);
  assert.equal(M.covers(ST({},[SAL]),'unrein').length,1);assert.equal(M.covers(ST({avoid:['bha']},[SAL]),'unrein').length,0)});
+test('Schrank: jede Aufgabe nur einmal, jedes Produkt landet genau an einer Stelle',()=>{
+ const TAG=I('Tagescreme','Aqua, Glycerin, Panthenol'),NACHT=I('Nachtcreme','Aqua, Glycerin, Squalane, Ceramide NP'),all=[SAL,RET,PFL,SON,TAG,NACHT,I('Sonnenmilch LSF 50','Aqua, Ethylhexyl Triazone, Octocrylene'),I('Bodylotion','Aqua, Glycerin'),I('Tonerde Maske','Aqua, Kaolin, Glycerin')];
+ for(const c of Object.keys(C))for(const react of['ja','nein'])for(const pod of[false,true])for(const area of AREA)for(const pick of[null,'eff']){const s=ST({c:[c],react,pod,area},all,{pick:area==='gesicht'?pick:null}),r=M.closet(s);
+  assert.equal(r.use.filter(e=>!e.x.rec).length+r.skip.length+r.other.length,all.length);for(const o of['wasch','serum','wirk','sonne','maske'])assert.ok(r.use.filter(e=>e.role===o).length<2);
+  for(let i=0;i<28;i++){const d=M.schedule(s,add('2026-12-31',i)),k=d.map(x=>x[0]);assert.equal(new Set(k).size,k.length);const n=d.map(x=>x[2].n);assert.ok(!(n.includes('Tonerde Maske')&&(n.includes('Peeling')||n.includes('Nachtserum')||n.includes(pr('eff').n))))}}
+ const s=ST({},all);assert.ok(why(s,'Sonnenfluid').includes('Körper aufbrauchen'));assert.ok(inUse(ST({},[TAG,{...PFL,f:1}])).includes('Creme'));
+ const w=i=>M.schedule(ST({},[SAL,PFL]),add('2026-12-31',i)).some(x=>x[2].n==='Peeling');assert.deepEqual([0,1,2,3,4,5,6].map(w),[true,false,true,false,true,false,false]);
+ const m=[...Array(28)].filter((_,i)=>M.schedule(ST({},all),add('2026-12-31',i)).some(x=>x[2].n==='Tonerde Maske')).length;assert.ok(m>=3&&m<=5,'Maske '+m)});
+test('Schrank: Was als überflüssig gilt, lässt sich stattdessen in den Plan holen',()=>{
+ const all=[SAL,RET,PFL,SON,I('Leichte Creme','Aqua, Glycerin, Panthenol'),I('Nachtcreme','Aqua, Glycerin, Squalane'),I('Vitamin Serum','Aqua, Ascorbic Acid'),I('Hyaluron Serum','Aqua, Sodium Hyaluronate'),I('Ton Maske','Aqua, Kaolin'),I('Honig Maske','Aqua, Honey')];
+ for(const c of Object.keys(C))for(const react of['ja','nein'])for(const p of[false,true]){const o={c:[c],react,pod:p};for(const e of M.closet(ST(o,all)).skip.filter(e=>!e.hard)){const s=ST(o,all.map(x=>x.n===e.x.n?{...x,f:1}:x));assert.ok(inUse(s).includes(e.x.n),c+react+p+e.x.n)}}});
 test('eigene Cremes stehen im Wochenplan, unverträgliche nicht',()=>{
  const n=(s,k='2026-12-31')=>M.schedule(s,k).map(x=>x[1][0]+':'+x[2].n);
  assert.deepEqual(n(ST({},[SAL,PFL,SON])),['M:Creme','M:Sonnenfluid','A:Peeling','A:Creme']);assert.deepEqual(n(ST({avoid:['fett']},[PFL])),[]);
  const p=n(ST({},[SAL,PFL,SON],{pick:'eff'}));assert.deepEqual(p,['M:Creme','M:Sonnenfluid','A:'+pr('eff').n,'A:Creme']);
- assert.deepEqual(M.schedule(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort(),steps(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort());
- const keys=M.schedule(ST({},[PFL,SON]),'2026-12-31').map(x=>x[0]);assert.equal(new Set(keys).size,keys.length)});
+ assert.deepEqual(M.schedule(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort(),steps(ST({},[],{pick:'eff'}),'2026-12-31').map(x=>x[2].id).sort())});
+test('POD: weniger Produkte, keine abdichtende Pflege, eigene Note',()=>{
+ const l=t=>pod(parse(t)).n;assert.equal(l('Aqua, Glycerin, Squalane, Panthenol'),10);assert.ok(l('Aqua, Petrolatum, Paraffinum Liquidum, Glycerin')<=6);assert.ok(l('Aqua, Paraffinum Liquidum, Glycerin, Parfum')<=POD);assert.ok(l('Aqua, Glycerin, Titanium Dioxide')<10);
+ const V=I('Fettcreme','Aqua, Paraffinum Liquidum, Cera Microcristallina, Glycerin, Parfum'),s=ST({pod:true},[V,PFL,SAL,SON,I('Hyaluron Serum','Aqua, Glycerin, Sodium Hyaluronate'),I('Foundation','Aqua, Dimethicone, Talc')]);
+ assert.deepEqual(inUse(s),['Creme','Sonnenfluid']);assert.match(why(s,'Fettcreme'),/POD/);assert.match(why(s,'Foundation'),/Risiko/);assert.match(why(s,'Hyaluron Serum'),/so wenige/);assert.match(why(s,'Peeling'),/POD/);
+ for(const c of Object.keys(C)){const a=A({c:[c],pod:true});for(const p of[rank(a)[0],base(a),suns(a)[0]])assert.ok(pod(p.list).n>POD,c+' '+p.id+' '+pod(p.list).n)}
+ assert.equal(rank(A({c:['unrein'],pod:true}))[0].id,'aze')});
 test('Strichcode und Name finden Produkte in den lokalen Daten',async()=>{
  const f=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>JSON.parse(readFileSync(new URL('../daten/obf.json',import.meta.url)))});await F.load();globalThis.fetch=f;
  const o=F.byCode('3337875518451');assert.match(o.n,/Effaclar/);assert.ok(F.stoffe(o).includes('Niacinamide'));assert.equal(F.byCode('0072140005467').n,'Nivea Creme');assert.equal(F.byCode('4000000000000'),undefined);

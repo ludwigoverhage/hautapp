@@ -1,8 +1,9 @@
-// Regeln für die eigenen Produkte: Rolle, starke Wirkstoffe, Warnungen, Lücken. Eigene Annahmen, fachlich zu prüfen.
+// Regeln für den eigenen Schrank: Aufgabe jedes Produkts, was in den Plan kommt, was wegbleibt, was fehlt. Eigene Annahmen, fachlich zu prüfen.
 import {pr} from './produkte.js';
 import {hits,PREG} from './stoffe.js';
 import {rate} from './note.js';
-import {rank,base,suns,goal,steps,active,cs} from './regeln.js';
+import {rank,base,suns,goal,steps,active,ownActive,cs,sens,isPod,pd,add} from './regeln.js';
+import {pod,POD} from './pod.js';
 const has=(l,r,n=999)=>l.slice(0,n).some(x=>r.test(x));
 const UV=/triazone|methoxyphenyl triazine|butyl methoxydibenzoyl|hydroxybenzoyl hexyl benzoate|octocrylene|homosalate|ethylhexyl salicylate|methoxycinnamate|bis-diphenyltriazine|phenylbenzimidazole|zinc oxide|titanium dioxide|drometrizole/i;
 export const item=x=>{const p=x.id&&pr(x.id);return p?{...x,n:p.n,list:p.list,p}:x};
@@ -11,38 +12,75 @@ export function strong(x){const l=x.list,hint=/\b(aha|bha|peel|exfoli|salicyl|gl
  if(has(l,/^salicylic acid/i,x.p?999:hint?99:14)||has(l,/^(glycolic|mandelic|lactic) acid/i,hint?12:7))r.push('Säure');
  if(has(l,/^retin(ol|al|aldehyde)\b|retinoate|tretinoin|adapalen/i))r.push('Retinoid');
  if(has(l,/^azelaic/i))r.push('Azelainsäure');if(has(l,/benzoyl peroxide/i))r.push('Benzoylperoxid');return r}
-export function role(x){if(x.p)return x.p.sun?'sonne':x.p.act?'wirk':'pflege';const l=x.list;
+// Für welche Stelle ist das Produkt? null heißt: überall oder unbekannt
+const Z=[['haar',/shampoo|conditioner|spülung|haar|\bhair|scalp|\bbart|rasier|shav/i],['sonst',/zahn|tooth|mundsp|mundwasser|\bdeo|antitransp|antipersp|parf[üu]m\b|eau de|nagel|\bnail|handseife|flüssigseife/i],
+['makeup',/make-?up|foundation|concealer|mascara|puder|powder|lipstick|lippenstift|lidschatten|eye ?shadow|eyeliner|kajal|rouge|blush|bronzer|highlighter|primer|lip ?gloss|lipliner|wimpern|augenbrau|\bbrow|fixier/i],
+['lippen',/\blip\b|\blips|lippen|labello/i],['augen',/augen|\beye|yeux/i],['haende',/\bhand|hände/i],['fuss',/fuß|fuss|füße|\bfoot|\bfeet/i],['koerper',/körper|\bbody|corps|dusch|shower|\bbad\b|\bbade|massage|after ?sun/i]];
+const FACE=/gesicht|\bface|visage|facial|tages(creme|pflege)|nacht(creme|pflege)|day cream|night cream/i,REM=/entferner|remover|abschmink|mizell|micell/i;
+export function zone(x){if(x.p)return x.p.face&&x.p.body?null:x.p.face?'gesicht':'koerper';if(x.art==='andere')return'andere';if(x.art)return null;if(REM.test(x.n)&&!/nagel|nail/i.test(x.n))return'gesicht';
+ const z=Z.find(([,r])=>r.test(x.n));if(FACE.test(x.n)&&(!z||z[0]==='koerper'))return z?null:'gesicht';return z?z[0]:null}
+const ZT={haar:'Für Haare und Bart',sonst:'Hat mit dem Hautplan nichts zu tun',makeup:'Make-up, abends immer gründlich abnehmen',lippen:'Nur für die Lippen',augen:'Nur um die Augen, wenig und sanft auftupfen',haende:'Für die Hände',fuss:'Für die Füße',koerper:'Für den Körper, nicht fürs Gesicht',gesicht:'Fürs Gesicht, nicht für den Körper',andere:'Von dir so eingeordnet'};
+export function role(x){if(x.art&&x.art!=='andere')return x.art;if(x.p)return x.p.sun?'sonne':x.p.act?'wirk':'pflege';const l=x.list;
  if(l.filter(y=>UV.test(y)).length>1&&(has(l,UV,12)||/spf|lsf|sun|sonne|solaire/i.test(x.n)))return'sonne';
- if(rate(l).wash||/shampoo|duschgel|shower|waschgel|cleanser|reinigung|seife|soap/i.test(x.n))return'wasch';
- return strong(x).length||has(l,/thiazolyl|^alpha-arbutin/i)?'wirk':'pflege'}
-export const ROLE={sonne:'Sonnenschutz',wirk:'Wirkstoff',wasch:'Reinigung',pflege:'Pflege'};
-export const times=x=>({sonne:{am:1,pm:0},wirk:{am:0,pm:1}}[role(x)]||{am:1,pm:1});
+ if(REM.test(x.n)||rate(l).wash||/shampoo|dusch|shower|waschgel|cleans|reinigung|seife|soap/i.test(x.n))return'wasch';
+ if(strong(x).length||has(l,/thiazolyl|^alpha-arbutin/i))return'wirk';
+ if(/maske?\b|peeling|scrub|patch/i.test(x.n))return'maske';
+ return/serum|toner|tonic|tonikum|gesichtswasser|essen[cz]e?\b|ampulle|booster|konzentrat|concentrate/i.test(x.n)?'serum':'pflege'}
+export const ROLE={wasch:'Reinigung',serum:'Serum oder Toner',wirk:'Wirkstoff',pflege:'Pflege',sonne:'Sonnenschutz',maske:'Maske oder Peeling'};
 export const used=st=>st.mine.filter(x=>x.use).map(item).filter(x=>x.list);
-const bad=(x,a)=>hits(x.list,a).length||(a.preg==='ja'&&(x.p?x.p.preg:has(x.list,PREG)))||(a.rx==='ja'&&strong(x).length);
+const bad=(x,a)=>x.ok===0||hits(x.list,a).length||(a.preg==='ja'&&(x.p?x.p.preg:has(x.list,PREG)))||(a.rx==='ja'&&strong(x).length);
 const TREAT={unrein:/^salicylic|^azelaic|niacinamide|benzoyl peroxide|^retin(ol|al)\b/i,fettig:/niacinamide|^salicylic|zinc pca/i,flecken:/thiazolyl|^azelaic|arbutin|niacinamide|^ascorbic|ascorbyl glucoside|tranexamic|^retin(ol|al)\b/i};
-// Eigenes Produkt mit dieser Aufgabe, das in den Plan passt
-export const have=(st,r)=>used(st).find(x=>x.id!==st.pick&&role(x)===r&&!bad(x,st.a)&&(x.am||x.pm));
+// Eigenes Produkt mit dieser Aufgabe, das im Plan steht
+export const have=(st,r)=>closet(st).use.find(e=>e.role===r&&!e.x.rec)?.x;
 // Passt schon etwas Eigenes zu diesem Hautproblem?
 export const covers=(st,c)=>used(st).filter(x=>!bad(x,st.a)&&(TREAT[c]?role(x)!=='wasch'&&has(x.list,TREAT[c],25):role(x)==='pflege'&&rate(x.list).n>=5));
-export function warnings(st){const a=st.a,u=used(st),w=[],p=st.pick&&pr(st.pick);
- for(const x of u){const h=hits(x.list,a);if(h.length)w.push(`${x.n} enthält ${h.map(y=>y.name).join(', ')}. Das verträgst du nicht, deshalb steht es nicht im Plan.`);
-  else if(a.preg==='ja'&&(x.p?x.p.preg:has(x.list,PREG)))w.push(`${x.n}: In Schwangerschaft und Stillzeit nur nach ärztlicher Rücksprache. Es steht nicht im Plan.`);
-  else if(a.rx==='ja'&&strong(x).length)w.push(`${x.n}: Nicht zusätzlich zu verschriebenen Hautmitteln ohne ärztliche Rücksprache. Es steht nicht im Plan.`)}
- const s=[...(p?.act?[{n:p.n,p,list:p.list,plan:1}]:[]),...u.filter(x=>x.id!==st.pick&&!bad(x,a))].filter(x=>strong(x).length);
- if(s.length>1)w.push(`${s.map(x=>x.n+' ('+strong(x).join(', ')+')').join(' und ')}: Nimm nur eins davon. Zusammen reizen sie die Haut leicht.${s[0].plan?' Im Plan steht nur die Empfehlung.':''}`);
- if(p&&!p.act){const c=u.filter(x=>x.id!==st.pick&&role(x)==='pflege'&&!bad(x,a));if(c.length)w.push(`Eine Pflege reicht meist. Im Plan steht ${p.n} statt ${c.map(x=>x.n).join(', ')}.`)}
- return w}
-export function gaps(st){const a=st.a,u=used(st).filter(x=>!bad(x,a)),p=st.pick&&pr(st.pick),g=[];if(!u.length)return g;
- if(!p){for(const c of cs(a))if(TREAT[c]&&!covers(st,c).length&&goal(a).includes(c)){const r=rank(a)[0];if(r?.act&&!u.some(x=>strong(x).length)){g.push({t:'Gegen dein Hautproblem',p:r});break}}
-  if(!u.some(x=>role(x)==='pflege')&&base(a))g.push({t:'Pflege',p:base(a)})}
- if(!u.some(x=>role(x)==='sonne')&&!p?.act&&suns(a)[0])g.push({t:'Sonnenschutz für tagsüber',p:suns(a)[0]});return g}
-// Wochenplan aus Empfehlung und eigenen Produkten
-export function schedule(st,k){const a=st.a,p=st.pick&&pr(st.pick),u=used(st).filter(x=>x.id!==st.pick&&!bad(x,a)),ps=p?.act&&strong({n:p.n,p,list:p.list}).length,o=[],W={am:'Morgens',pm:'Abends'};
- const rec=p?steps(st,k):[],put=(t,x,h)=>o.push([t[0]==='p'?'u'+x.u+'p':'u'+x.u+'a',W[t],x,h]);
- for(const t of['am','pm']){const m=r=>u.filter(x=>x[t]&&role(x)===r),care=m('pflege');
-  m('wasch').forEach(x=>put(t,x,'Deine Reinigung'));
-  if(t==='pm')o.push(...rec.filter(s=>s[0]==='act'));
-  m('wirk').filter(x=>!(ps&&strong(x).length)).forEach(x=>put(t,x,'Dein Wirkstoff, so wie du ihn benutzt'));
-  if(p?.act&&care.length||!p)care.forEach(x=>put(t,x,'Deine Pflege'));else o.push(...rec.filter(s=>s[0]===t));
-  if(t==='am'){const s=m('sonne');if(s.length)s.forEach(x=>put(t,x,'Dein Sonnenschutz, als letzter Schritt'));else o.push(...rec.filter(s=>s[0]==='sun'))}}
- return o}
+const RICH=/petrolatum|paraffin|mineral oil|butyrospermum|lanolin|cera (alba|micro)|theobroma/i,DU=/parf[uü]m|fragrance|limonene|linalool|citronellol|geraniol/i;
+const spf=x=>+(x.n.match(/(?:lsf|spf|ip|fps)?\s*(100|[1-6][05])\s*\+?/i)?.[1]||0);
+const night=x=>/nacht|night|nuit/i.test(x.n)&&!/tag|day/i.test(x.n),day=x=>/\btag|day|jour/i.test(x.n)&&!/nacht|night/i.test(x.n);
+const cares=x=>x.ok===1?3:0;
+function score(x,r,a){const c=cs(a),l=x.list,dry=c.includes('trocken')||a.type==='trocken',oily=c.includes('unrein')||c.includes('fettig')||a.type==='oelig';
+ let s=cares(x)+(isPod(a)?pod(l).n/1.5:0)-(sens(a)&&has(l,DU)?2:0);
+ if(r==='sonne')return s+spf(x)/10;
+ if(r==='wirk'||r==='serum')return s+c.filter(k=>TREAT[k]&&has(l,TREAT[k],25)).length*4+(rate(l).n||0)/3-(sens(a)&&strong(x).some(t=>t!=='Azelainsäure')?2:0);
+ if(r==='wasch')return s-(has(l,/sodium (lauryl|laureth|coco) ?sulfate/i)?3:0)-(has(l,DU)?1:0);
+ s+=rate(l).n||0;if(dry)s+=(has(l,RICH,8)?2:0)+(has(l,/ceramid|^urea\b/i)?1:0);if(oily)s-=(has(l,RICH,8)?2:0)-(has(l,/niacinamid/i)?1:0);return s}
+// Der ganze Schrank: use = im Plan, skip = weglassen (hard: besser nicht, sonst nur überflüssig), other = für andere Stellen
+export function closet(st){const a=st.a,P0=isPod(a),face=a.area!=='koerper',use=[],skip=[],other=[],R={},no=(x,why,hard)=>skip.push({x,why,hard:!!hard});
+ const rec=st.pick&&pr(st.pick)?[{u:'pick',id:st.pick,n:pr(st.pick).n,p:pr(st.pick),list:pr(st.pick).list,rec:1}]:[];
+ for(const x of[...rec,...used(st).filter(x=>x.id!==st.pick)]){const h=hits(x.list,a),z=zone(x),d=pod(x.list);
+  if(x.ok===0){no(x,'Hast du nicht vertragen.',1);continue}
+  if(h.length){no(x,`Enthält ${h.map(y=>y.name).join(', ')}, das verträgst du nicht.`,1);continue}
+  if(a.preg==='ja'&&(x.p?x.p.preg:has(x.list,PREG))){no(x,'In Schwangerschaft und Stillzeit nur nach ärztlicher Rücksprache.',1);continue}
+  if(a.rx==='ja'&&strong(x).length){no(x,'Nicht zusätzlich zu verschriebenen Hautmitteln, frag erst in der Arztpraxis.',1);continue}
+  if(P0&&z==='makeup'&&/make-?up|foundation|primer/i.test(x.n)){no(x,'Foundation über Creme gilt bei POD als Risiko. Lass sie möglichst weg.',1);continue}
+  if(z&&z!==(face?'gesicht':'koerper')){other.push({x,why:ZT[z]});continue}
+  if(P0&&!x.rec&&d.n<=POD){no(x,`Ungünstig bei POD: ${d.minus.map(y=>y.text).join('; ')}.`,1);continue}
+  (R[role(x)]??=[]).push(x)}
+ const order=r=>(R[r]||[]).sort((x,y)=>(y.rec||0)-(x.rec||0)||(y.f||0)-(x.f||0)||score(y,r,a)-score(x,r,a));
+ const put=(x,r,am,pm,when,how)=>{const d=P0?pod(x.list):0;use.push({x,role:r,am,pm,when,how,care:d&&d.n<8?`Bei POD mit Vorsicht: ${d.minus.map(y=>y.text).join('; ')}`:''})};
+ const oily=a.type==='oelig'||cs(a).includes('unrein')||cs(a).includes('fettig');
+ {const[w,...o]=order('wasch');if(w){const am=oily&&!P0;put(w,'wasch',am,1,am?'Morgens und abends':'Abends','Kurz einmassieren, mit lauwarmem Wasser gut abspülen')}o.forEach(x=>no(x,`Eine Reinigung reicht. ${w.n} ist dafür die bessere Wahl.`))}
+ let act;{const fits=x=>x.rec||x.f||goal(a).some(c=>TREAT[c]&&has(x.list,TREAT[c],25)),l=order('wirk'),f=l.filter(x=>fits(x)&&!(P0&&!x.rec&&strong(x).some(t=>t!=='Azelainsäure')));act=f[0];
+  if(act)put(act,'wirk',0,1,act.ok===1?'Jeden 2. Abend':`Abends, am Anfang ${sens(a)?2:3}-mal pro Woche, nach 2 Wochen ${act.rec?act.p.freq.toLowerCase().startsWith('1')?'öfter':'jeden 2. Abend':'jeden 2. Abend'}`,act.p?.how||'Etwa erbsengroß, dünn verteilen, Augen aussparen');
+  l.filter(x=>x!==act).forEach(x=>f.includes(x)?no(x,`Nimm nur einen Wirkstoff, zusammen reizen sie die Haut leicht. ${act.n} passt besser.`):no(x,P0&&strong(x).length?'Bei POD lieber keine starken Wirkstoffe.':'Passt nicht zu dem, was dich an deiner Haut stört.',P0&&strong(x).length))}
+ {const l=order('serum');if(P0)l.forEach(x=>no(x,'Bei POD gilt: so wenige Produkte wie möglich.',1));else{const[w,...o]=l;if(w)put(w,'serum',1,!act,act?'Morgens':'Morgens und abends','Wenige Tropfen, vor der Creme');o.forEach(x=>no(x,`Ein Serum reicht. ${w.n} passt besser zu dir.`))}}
+ {const l=order('pflege'),one=P0||l[0]?.rec,am=l.find(x=>one||!night(x))||l[0],pm=one?am:l.find(x=>!day(x))||l[0],how=face?'Dünn verteilen':'Dünn auftragen, am besten nach dem Duschen';
+  if(am===pm){if(am)put(am,'pflege',1,1,am.rec&&!am.p.pm?'Morgens':am.rec&&!am.p.am?'Abends':'Morgens und abends',how)}else{put(am,'pflege',1,0,'Morgens',how);put(pm,'pflege',0,1,'Abends',how)}
+  l.filter(x=>x!==am&&x!==pm).forEach(x=>no(x,`Eine Pflege reicht. ${(night(x)?pm:am).n} passt besser zu dir.`))}
+ {const[w,...o]=order('sonne');if(w)put(w,'sonne',1,0,'Morgens',`Als letzter Schritt, großzügig auftragen${spf(w)&&spf(w)<30?'. Der Schutz ist eher niedrig, besser ist LSF 30 oder höher':''}`);o.forEach(x=>no(x,`Eine Sonnencreme reicht. ${w.n} ist die bessere Wahl.${face?' Diese hier kannst du für den Körper aufbrauchen.':''}`))}
+ {const l=order('maske');if(sens(a))l.forEach(x=>no(x,P0?'Bei POD gilt: so wenige Produkte wie möglich.':'Deine Haut reagiert schnell, lass Masken und Peelings lieber weg.',1));else{const[w,...o]=l;if(w)put(w,'maske',0,1,'Höchstens 1-mal pro Woche','Am Wochenende abends nach der Reinigung, nicht am selben Abend wie ein Wirkstoff');o.forEach(x=>no(x,`Einmal pro Woche reicht. Nimm ${w.n}.`))}}
+ const O=['wasch','serum','wirk','pflege','sonne','maske'];use.sort((x,y)=>O.indexOf(x.role)-O.indexOf(y.role));skip.sort((x,y)=>y.hard-x.hard);return{use,skip,other}}
+export function gaps(st){const a=st.a,c=closet(st),u=c.use.map(e=>e.x),is=r=>c.use.some(e=>e.role===r),p=st.pick&&pr(st.pick),g=[];if(!u.length&&!c.skip.length)return g;
+ if(!p){for(const k of cs(a))if(TREAT[k]&&goal(a).includes(k)&&!u.some(x=>role(x)!=='wasch'&&has(x.list,TREAT[k],25))){const r=rank(a)[0];if(r?.act&&!is('wirk')){g.push({t:'Gegen dein Hautproblem',p:r});break}}
+  if(!is('pflege')&&base(a))g.push({t:'Pflege',p:base(a)})}
+ if(!is('sonne')&&!p?.act&&suns(a)[0])g.push({t:'Sonnenschutz für tagsüber',p:suns(a)[0]});
+ if(!is('wasch')&&c.other.some(o=>zone(o.x)==='makeup'))g.push({t:'Eine milde Reinigung ohne Duftstoffe, um das Make-up abzunehmen'});return g}
+// Wochenplan aus dem Schrank und, falls gestartet, der Empfehlung
+export function schedule(st,k){const c=closet(st),p=st.pick&&pr(st.pick),o=[],W={am:'Morgens',pm:'Abends'},rec=p?steps(st,k):[],R=t=>rec.filter(s=>s[0]===t);
+ const put=(t,r)=>{const e=c.use.find(e=>e.role===r&&e[t]&&!e.x.rec);if(e)o.push(['u'+e.x.u+t[0],W[t],e.x,e.how]);return!!e},own=c.use.find(e=>e.role==='wirk'&&!e.x.rec),on=d=>p?.act?active(st,d):!!own&&ownActive(st,own.x,d);
+ put('am','wasch');put('am','serum');if(p&&!p.act||!put('am','pflege'))o.push(...R('am'));if(!put('am','sonne'))o.push(...R('sun'));
+ put('pm','wasch');const wd=pd(k).getDay(),act=on(k);
+ // Maske am Sonntag, fällt dort ein Wirkstoffabend hin, dann am Samstag
+ if(wd===0&&!act||wd===6&&!act&&on(next(k)))put('pm','maske');
+ o.push(...R('act'));if(own&&act)put('pm','wirk');put('pm','serum');if(p&&!p.act||!put('pm','pflege'))o.push(...R('pm'));return o}
+const next=k=>add(k,1);
