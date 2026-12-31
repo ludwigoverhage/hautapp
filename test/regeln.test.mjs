@@ -81,3 +81,5 @@ test('Strichcode und Name finden Produkte in den lokalen Daten',async()=>{
  const f=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>JSON.parse(readFileSync(new URL('../daten/obf.json',import.meta.url)))});await F.load();globalThis.fetch=f;
  const o=F.byCode('3337875518451');assert.match(o.n,/Effaclar/);assert.ok(F.stoffe(o).includes('Niacinamide'));assert.equal(F.byCode('0072140005467').n,'Nivea Creme');assert.equal(F.byCode('4000000000000'),undefined);
  assert.equal(F.find('cerave feuchtigkeitscr')[0].id,'cerave');assert.equal(F.guess('LA ROCHE-POSAY\nEFFACLAR\nDUO+M')[0].id,'eff');assert.equal(F.find('xqzzy').length,0)});
+test('Hyaluronsäure wird erkannt, auch vertippt',()=>{for(const o of['Hyaluronsäure','Hyaloronsäure','hyaluron']){assert.equal(term(o).k,'hya');assert.ok(block(pr('cerave'),A({other:o})).length)}
+ assert.ok(pr('toarb').has.includes('hya'));assert.deepEqual(has(parse('Aqua, Sodium Hyaluronate, Hydrolyzed Hyaluronic Acid')),['hya'])});
