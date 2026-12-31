@@ -29,7 +29,7 @@ function privacy(){return head()+`<h1>Datenschutz</h1><div class="card"><h2>Was 
 const TOP=['duft','urea','nia','hya','bha','alk','fett'];
 function quiz(){const a=st.a,i=st.step,h=head(`<span class="s">Schritt ${i+1} von 4</span>`)+`<div class="bar"><i style="width:${(i+1)*25}%"></i></div>`;
  if(i===0)return h+`<h1>Was stört dich an deiner Haut?</h1><p class="s">Wähle alles, was zutrifft.</p><div class="grid">${Object.entries(C).map(([k,[t,d]])=>`<button class="big" data-set="c" data-v="${k}" aria-pressed="${a.c.includes(k)}"><span>${t}<small>${d}</small></span></button>`).join('')}</div>`+nx(a.c.length);
- if(i===1)return h+`<h1>Erzähl mehr über deine Haut</h1>`+one('Wo ist das Problem?','area',[['gesicht','Gesicht'],['koerper','Körper oder Hände']])+one('Wie ist deine Haut sonst?','type',[['trocken','Trocken'],['normal','Normal'],['misch','Mischhaut'],['oelig','Fettig']])+one('Brennt oder rötet sie sich schnell bei neuen Produkten?','react',[jj,jn])+(a.react!=='ja'?'':one('Seit wann reagiert sie so? (freiwillig)','since',[['tage','Seit Tagen'],['wochen','Seit Wochen'],['monate','Länger als 3 Monate']]))+nx(a.type&&a.react);
+ if(i===1)return h+`<h1>Erzähl mehr über deine Haut</h1>`+one('Wo ist das Problem?','area',[['gesicht','Gesicht'],['koerper','Körper oder Hände']])+one('Seit wann hast du dieses Hautproblem? (freiwillig)','since',[['tage','Seit Tagen'],['wochen','Seit Wochen'],['monate','Länger als 3 Monate']])+one('Wie ist deine Haut sonst?','type',[['trocken','Trocken'],['normal','Normal'],['misch','Mischhaut'],['oelig','Fettig']])+one('Brennt oder rötet sich deine Haut schnell bei neuen Produkten?','react',[jj,jn])+nx(a.type&&a.react);
  if(i===2)return h+`<h1>Was verträgst du nicht?</h1><p class="s">Nichts bekannt? Dann einfach weiter.</p><div class="chips">${S.filter(x=>TOP.includes(x[0])).map(([k,t])=>chip('avoid',k,t,a.avoid.includes(k))).join('')}</div><details class="card" data-k="mehrstoffe" ${opened.has('mehrstoffe')||a.avoid.some(k=>!TOP.includes(k))?'open':''}><summary>Weitere Stoffe</summary><div class="chips" style="margin:0">${S.filter(x=>!TOP.includes(x[0])).map(([k,t])=>chip('avoid',k,t,a.avoid.includes(k))).join('')}</div></details><label for="other">Etwas anderes? Mit Komma trennen</label><input type="text" id="other" data-in="other" value="${E(a.other)}" placeholder="z. B. Teebaumöl, Soja" autocomplete="off"><div id="ohint" aria-live="polite">${ohint()}</div>`+nx(true);
  return h+`<h1>Kurzer Sicherheitscheck</h1><fieldset><legend>Trifft etwas davon zu?</legend><div class="chips">${FLAGS.map(([k,t])=>chip('flags',k,t,a.flags.includes(k))).join('')}${chip('noflag','1','Nichts davon',a.noflag)}</div></fieldset>`+one('Schwanger oder stillend?','preg',[jn,jj])+one('Benutzt du verschriebene Hautmittel, etwa Cortison oder Retinoide?','rx',[jn,jj])+nx((a.flags.length||a.noflag)&&a.preg&&a.rx,'Empfehlung zeigen')}
 
@@ -113,8 +113,8 @@ function diary(){const row=(t,x,d)=>`<button class="hit go2" ${d}><b>${t}</b><sp
  <div class="card"><h2>Reaktionen</h2>${st.log.length?st.log.slice().reverse().map(l=>`<div class="log"><b>${LT[l.r]}</b><br><span class="s">${fmt(l.d)}, ${pr(l.p).n}</span></div>`).join(''):'<p class="s" style="margin:0">Noch nichts notiert. Das geht unter „Heute“.</p>'}</div>`}
 function rtext(){const a=st.a,L={trocken:'trocken',normal:'normal',misch:'Mischhaut',oelig:'fettig',tage:'seit Tagen',wochen:'seit Wochen',monate:'länger als 3 Monate'};return[
 'Hautbericht vom '+fmt(today(),{day:'numeric',month:'long',year:'numeric'}),
-'Problem: '+a.c.map(c=>C[c][0]).join(', ')+' ('+(a.area==='koerper'?'Körper oder Hände':'Gesicht')+')',
-'Hauttyp: '+L[a.type]+(a.react==='ja'?', reagiert schnell auf neue Produkte'+(a.since?' ('+L[a.since]+')':''):''),
+'Problem: '+a.c.map(c=>C[c][0]).join(', ')+' ('+(a.area==='koerper'?'Körper oder Hände':'Gesicht')+')'+(a.since?', '+L[a.since]:''),
+'Hauttyp: '+L[a.type]+(a.react==='ja'?', reagiert schnell auf neue Produkte':''),
 'Unverträglich (eigene Angabe): '+([...a.avoid.map(sn),a.other.trim()].filter(Boolean).join(', ')||'nichts bekannt'),
 'Warnzeichen: '+(a.flags.map(f=>FLAGS.find(x=>x[0]===f)[1]).join('; ')||'keine angegeben'),
 'Schwanger oder stillend: '+a.preg+', verschriebene Hautmittel: '+a.rx,
@@ -132,7 +132,7 @@ function draw(top){const w=info||!st.ok,q=st.step<4,d=!q&&st.a.flags.length,pl=!
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const D=b.dataset,a=st.a;let top=0;
  if(D.do!=='wipe')delete st.ask;
  if(D.log===undefined)msg='';if(D.keep===undefined)busy='';
- if(D.set){const k=D.set,v=D.v;if(k==='avoid'||k==='flags'||k==='c'){a[k]=a[k].includes(v)?a[k].filter(x=>x!==v):[...a[k],v];if(k==='flags')a.noflag=false}else if(k==='noflag'){a.noflag=!a.noflag;if(a.noflag)a.flags=[]}else{a[k]=v;if(k==='react'&&v==='nein')a.since=''}}
+ if(D.set){const k=D.set,v=D.v;if(k==='avoid'||k==='flags'||k==='c'){a[k]=a[k].includes(v)?a[k].filter(x=>x!==v):[...a[k],v];if(k==='flags')a.noflag=false}else if(k==='noflag'){a.noflag=!a.noflag;if(a.noflag)a.flags=[]}else a[k]=v}
  else if(D.do==='next'){if(st.step===0&&!a.type&&a.c.includes('fettig'))a.type=a.c.includes('trocken')?'misch':'oelig';if(st.step===2)for(const{k}of terms(a.other).map(term))if(k&&!a.avoid.includes(k))a.avoid.push(k);st.step++;top=1;if(st.step===4&&!st.pick)st.tab='creme';if(st.step===4&&st.pick){/* Angaben geändert: Plan nur behalten, wenn er noch passt */
    if(a.flags.length||!rank(a).some(p=>p.id===st.pick)){st.pick=null;st.pause=false;st.fu=null;st.check=null;st.tab='creme'}else st.tab='heute'}}
  else if(D.do==='ok'){st.ok=today();top=1;navigator.storage?.persist?.().catch(()=>{})}
