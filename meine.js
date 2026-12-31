@@ -13,19 +13,29 @@ export function strong(x){const l=x.list,hint=/\b(aha|bha|peel|exfoli|salicyl|gl
  if(has(l,/^retin(ol|al|aldehyde)\b|retinoate|tretinoin|adapalen/i))r.push('Retinoid');
  if(has(l,/^azelaic/i))r.push('Azelainsäure');if(has(l,/benzoyl peroxide/i))r.push('Benzoylperoxid');return r}
 // Für welche Stelle ist das Produkt? null heißt: überall oder unbekannt
-const Z=[['haar',/shampoo|conditioner|spülung|haar|\bhair|scalp|\bbart|rasier|shav/i],['sonst',/zahn|tooth|mundsp|mundwasser|\bdeo|antitransp|antipersp|parf[üu]m\b|eau de|nagel|\bnail|handseife|flüssigseife/i],
-['makeup',/make-?up|foundation|concealer|mascara|puder|powder|lipstick|lippenstift|lidschatten|eye ?shadow|eyeliner|kajal|rouge|blush|bronzer|highlighter|primer|lip ?gloss|lipliner|wimpern|augenbrau|\bbrow|fixier/i],
-['lippen',/\blip\b|\blips|lippen|labello/i],['augen',/augen|\beye|yeux/i],['haende',/\bhand|hände/i],['fuss',/fuß|fuss|füße|\bfoot|\bfeet/i],['koerper',/körper|\bbody|corps|dusch|shower|\bbad\b|\bbade|massage|after ?sun/i]];
-const FACE=/gesicht|\bface|visage|facial|tages(creme|pflege)|nacht(creme|pflege)|day cream|night cream/i,REM=/entferner|remover|abschmink|mizell|micell/i;
-export function zone(x){if(x.p)return x.p.face&&x.p.body?null:x.p.face?'gesicht':'koerper';if(x.art==='andere')return'andere';if(x.art)return null;if(REM.test(x.n)&&!/nagel|nail/i.test(x.n))return'gesicht';
- const z=Z.find(([,r])=>r.test(x.n));if(FACE.test(x.n)&&(!z||z[0]==='koerper'))return z?null:'gesicht';return z?z[0]:null}
-const ZT={haar:'Für Haare und Bart',sonst:'Hat mit dem Hautplan nichts zu tun',makeup:'Make-up, abends immer gründlich abnehmen',lippen:'Nur für die Lippen',augen:'Nur um die Augen, wenig und sanft auftupfen',haende:'Für die Hände',fuss:'Für die Füße',koerper:'Für den Körper, nicht fürs Gesicht',gesicht:'Fürs Gesicht, nicht für den Körper',andere:'Von dir so eingeordnet'};
+const Z=[['punkt',/(pickel|pimple|acne|spot|clear up).*patch|sos[- ]?gel/i],
+['haar',/shampoo|șampon|sampon|conditioner|spülung|haar|\bhair|scalp|kopfhaut|\bbart|beard|barbe|rasier|raser|dépilat|enthaar|colorista|braid|\bsaç|włos|\bshav|after ?shave|leave-?in|elvital|els[eè]ve|elvive|fructis|schauma|\bgliss\b|syoss|pantene|head ?& ?shoulders|herbal essences|aussie|\bcurl|locken|hitzeschutz|heat protect|sprühkur|ansatz|styling|texture spray|powerwax|wachsstreifen|taft|elnett|pomade|schaumfestiger|föhn|flechtspray|glattspray|frizz|klingen|\brazor|gillette|cheveux|\bwax\b|coloration|preference|root/i],
+['sonst',/zahn|tooth|dent(o|a|i|al)|mundsp|mundwasser|mundhyg|mouth|odol|parodon|blend.?a.?med|colgate|listerine|\bdeo|anti-? ?trans?pi|anti-? ?pers?p|parf[üu]m\b|perfum|eau de|cologne|(fragrance|body) mist|nagel|\bnail|top coat|base coat|gleitgel|lubric|intim|durex|ritex|feuchttücher|wet wipes|baby ?wipes|insekt|mücken|repellent|waschmittel|household|haushalt|desinf|hygiene|ätherisch|essential oil|duft roll|adventskalender|toilett|always ultra|washing up|waschlappen|pflegetücher/i],
+['makeup',/make-?up|foundation|concealer|mas[ck]ara|puder|powder|lipstick|lippenstift|lidschatten|shadow|eyeliner|\bliner\b|kajal|rouge|blush|bronz(er|ing)|highlighter|primer|lip ?gloss|lipliner|wimpern|\blash|augenbrau|\bbrow|fixier|fixing|setting (spray|mist)|contour|abdeckstift|palette|glitter|illuminat/i],
+['lippen',/\blip(care)?\b|\blips|lippen|labello/i],['augen',/augen|\beye|yeux/i],['haende',/\bhand|hände|pour les mains|seife|\bsoap|savon|sapone|sabun|waschstück/i],['fuss',/fuß|fuss|füße|\bfoot|\bfeet/i],['koerper',/körper|\bbody|corps|dusch|\bshower|douche|bad(e\w*)?\b|\bbath|massage|after ?sun|3 ?in ?1|corporal|wundschutz|melkfett|venen|muskel|tattoo|\baxe\b|old spice|original source|palmolive|treaclemoon|\bfa men/i]];
+const FACE=/gesicht|\bface|visage|facial|viso|tages(creme|pflege)|nacht(creme|pflege)|day cream|night cream/i,REM=/entferner|remover|abschmink|mizell|micell/i;
+// Wenn der Name nichts verrät: Deo, Zahnpasta, Parfum, Sprays und Seifenstücke an den Inhaltsstoffen erkennen
+const byList=l=>has(l,/alumin(i)?um (chlorohydrat|sesquichlorohydrat|zirconium|chloride)|zirconium.*gly/i,12)||has(l,/^sodium (mono)?fluor|stannous fluoride|olaflur/i)||has(l,/^(butane|isobutane|propane)$/i,4)&&!has(l,UV)||has(l,/^alcohol( denat)?\.?$|ethanol/i,1)&&has(l,/parfum|fragrance/i,3)&&!has(l,UV)?'sonst':has(l,/sodium (palmate|tallowate|cocoate|olivate|palm kernelate)/i,4)?'haende':null;
+export function zone(x){if(x.p)return x.p.face&&x.p.body?null:x.p.face?'gesicht':'koerper';if(x.art==='andere')return'andere';if(x.art)return null;if(REM.test(x.n)&&!/nagel|nail|hornhaut|haar|hair/i.test(x.n))return'gesicht';
+ const z=Z.find(([,r])=>r.test(x.n));if(FACE.test(x.n)&&(!z||['koerper','haende'].includes(z[0])))return z?null:'gesicht';return z?z[0]:byList(x.list)}
+const ZT={punkt:'Nur punktuell auf einzelne Pickel, bei Bedarf',haar:'Für Haare und Bart',sonst:'Hat mit dem Hautplan nichts zu tun',makeup:'Make-up, abends immer gründlich abnehmen',lippen:'Nur für die Lippen',augen:'Nur um die Augen, wenig und sanft auftupfen',haende:'Für Hände und Körper',fuss:'Für die Füße',koerper:'Für den Körper, nicht fürs Gesicht',gesicht:'Fürs Gesicht, nicht für den Körper',andere:'Von dir so eingeordnet'};
+// Tagescreme mit niedrigem oder unbekanntem Schutz bleibt Pflege, Sonnenschutz fehlt dann trotzdem
+const low=x=>spf(x)<30&&/cr[eè]me|cream|pflege|moistur|falten|wrinkle|\bq10|\btag/i.test(x.n)&&!/sonne|\bsun|solaire|\buv|anthelios|photoderm/i.test(x.n);
+// Nennt sich das Produkt selbst Sonnenschutz, auch wenn die Filter in der Liste fehlen oder nur einer drinsteht
+const SUN=/sonnen(creme|schutz|milch|fluid|gel|spray|lotion|stick)|sun ?(screen|cream|lotion|milk|fluid|stick|block)|cr[eè]me solaire|soleil|solaire/i,NOSUN=/after|apr[eè]s|selbstbr|self.?tan|autobronz|cleans|reinig|dusch|shower/i;
 export function role(x){if(x.art&&x.art!=='andere')return x.art;if(x.p)return x.p.sun?'sonne':x.p.act?'wirk':'pflege';const l=x.list;
- if(l.filter(y=>UV.test(y)).length>1&&(has(l,UV,12)||/spf|lsf|sun|sonne|solaire/i.test(x.n)))return'sonne';
- if(REM.test(x.n)||rate(l).wash||/shampoo|dusch|shower|waschgel|cleans|reinigung|seife|soap/i.test(x.n))return'wasch';
+ if(SUN.test(x.n)&&!NOSUN.test(x.n)&&(l.some(y=>UV.test(y))||/screen|schutz|(lsf|spf|fps|ip) ?\d/i.test(x.n)))return'sonne';
+ if(l.filter(y=>UV.test(y)).length>1&&(has(l,UV,12)||/spf|lsf|sun|sonne|solaire/i.test(x.n)))return low(x)?'pflege':'sonne';
+ if(REM.test(x.n)||rate(l).wash||/shampoo|dusch|shower|waschgel|\bwash(?!out)|wash\b|waschlotion|waschcreme|cleans|reinigung|nettoya|lavant|foaming|deep clean|\bpore.*foam|démaquill|limpiador|detergente|seife|soap/i.test(x.n))return'wasch';
+ if(/mask/i.test(x.n))return'maske';
  if(strong(x).length||has(l,/thiazolyl|^alpha-arbutin/i))return'wirk';
  if(/maske?\b|peeling|scrub|patch/i.test(x.n))return'maske';
- return/serum|toner|tonic|tonikum|gesichtswasser|essen[cz]e?\b|ampulle|booster|konzentrat|concentrate/i.test(x.n)?'serum':'pflege'}
+ return/serum|toner|tonic|tonikum|gesichtswasser|essen[cz]e?\b|ampulle|booster|\bpads\b|konzentrat|concentrate/i.test(x.n)?'serum':'pflege'}
 export const ROLE={wasch:'Reinigung',serum:'Serum oder Toner',wirk:'Wirkstoff',pflege:'Pflege',sonne:'Sonnenschutz',maske:'Maske oder Peeling'};
 export const used=st=>st.mine.filter(x=>x.use).map(item).filter(x=>x.list);
 const bad=(x,a)=>x.ok===0||hits(x.list,a).length||(a.preg==='ja'&&(x.p?x.p.preg:has(x.list,PREG)))||(a.rx==='ja'&&strong(x).length);
@@ -35,8 +45,8 @@ export const have=(st,r)=>closet(st).use.find(e=>e.role===r&&!e.x.rec)?.x;
 // Passt schon etwas Eigenes zu diesem Hautproblem?
 export const covers=(st,c)=>used(st).filter(x=>!bad(x,st.a)&&(TREAT[c]?role(x)!=='wasch'&&has(x.list,TREAT[c],25):role(x)==='pflege'&&rate(x.list).n>=5));
 const RICH=/petrolatum|paraffin|mineral oil|butyrospermum|lanolin|cera (alba|micro)|theobroma/i,DU=/parf[uü]m|fragrance|limonene|linalool|citronellol|geraniol/i;
-const spf=x=>+(x.n.match(/(?:lsf|spf|ip|fps)?\s*(100|[1-6][05])\s*\+?/i)?.[1]||0);
-const night=x=>/nacht|night|nuit/i.test(x.n)&&!/tag|day/i.test(x.n),day=x=>/\btag|day|jour/i.test(x.n)&&!/nacht|night/i.test(x.n);
+const spf=x=>+((x.n.match(/(?:lsf|spf|\bip|fps)\s*(100|[1-6][05])(?!\d)/i)||x.n.match(/(?:^|[^\p{L}\d.,-])(100|[1-6][05])(?!\d|[.,]\d|\s*(?:%|ml\b|g\b|h\b|x\b))/iu))?.[1]||0);
+const night=x=>/nacht|night|nuit/i.test(x.n)&&!/tag|day/i.test(x.n),day=x=>(low(x)||/\btag|day|jour/i.test(x.n))&&!/nacht|night/i.test(x.n);
 const cares=x=>x.ok===1?3:0;
 function score(x,r,a){const c=cs(a),l=x.list,dry=c.includes('trocken')||a.type==='trocken',oily=c.includes('unrein')||c.includes('fettig')||a.type==='oelig';
  let s=cares(x)+(isPod(a)?pod(l).n/1.5:0)-(sens(a)&&has(l,DU)?2:0);
@@ -66,7 +76,7 @@ export function closet(st){const a=st.a,P0=isPod(a),face=a.area!=='koerper',use=
  {const l=order('pflege'),one=l[0]?.rec,am=l.find(x=>one||!night(x))||l[0],pm=one?am:l.find(x=>!day(x))||l[0],how=face?'Dünn verteilen':'Dünn auftragen, am besten nach dem Duschen';
   if(am===pm){if(am)put(am,'pflege',1,1,am.rec&&!am.p.pm?'Morgens':am.rec&&!am.p.am?'Abends':'Morgens und abends',how)}else{put(am,'pflege',1,0,'Morgens',how);put(pm,'pflege',0,1,'Abends',how)}
   l.filter(x=>x!==am&&x!==pm).forEach(x=>no(x,`Eine Pflege reicht. ${(night(x)?pm:am).n} passt besser zu dir.`))}
- {const[w,...o]=order('sonne');if(w)put(w,'sonne',1,0,'Morgens',`Als letzter Schritt, großzügig auftragen${spf(w)&&spf(w)<30?'. Der Schutz ist eher niedrig, besser ist LSF 30 oder höher':''}`);o.forEach(x=>no(x,`Eine Sonnencreme reicht. ${w.n} ist die bessere Wahl.${face?' Diese hier kannst du für den Körper aufbrauchen.':''}`))}
+ {const[w,...o]=order('sonne');if(w)put(w,'sonne',1,0,'Morgens',`Als letzter Schritt, großzügig auftragen${spf(w)&&spf(w)<30?'. Der Schutz ist eher niedrig, besser ist LSF 30 oder höher':''}`);o.forEach(x=>no(x,`Eine Sonnencreme reicht. ${w.n} ist die bessere Wahl.${face&&!FACE.test(x.n)&&!/creme|cream/i.test(x.n.replace(/sonnencreme|sun ?cream/i,''))?' Diese hier kannst du für den Körper aufbrauchen.':''}`))}
  {const l=order('maske');if(sens({...a,pod:0}))l.forEach(x=>no(x,'Deine Haut reagiert schnell, lass Masken und Peelings lieber weg.',1));else{const[w,...o]=l;if(w)put(w,'maske',0,1,'Höchstens 1-mal pro Woche','Am Wochenende abends nach der Reinigung, nicht am selben Abend wie ein Wirkstoff');o.forEach(x=>no(x,`Einmal pro Woche reicht. Nimm ${w.n}.`))}}
  const O=['wasch','serum','wirk','pflege','sonne','maske'];use.sort((x,y)=>O.indexOf(x.role)-O.indexOf(y.role));skip.sort((x,y)=>y.hard-x.hard);return{use,skip,other}}
 export function gaps(st){const a=st.a,c=closet(st),u=c.use.map(e=>e.x),is=r=>c.use.some(e=>e.role===r),p=st.pick&&pr(st.pick),g=[];if(!u.length&&!c.skip.length)return g;

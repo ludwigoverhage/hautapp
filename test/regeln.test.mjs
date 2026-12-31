@@ -75,6 +75,11 @@ test('Schrank: Aufgaben, Stellen, Aussortieren und Lücken',()=>{
  assert.deepEqual(M.gaps(ST({},[SAL])).map(x=>x.t),['Pflege','Sonnenschutz für tagsüber']);assert.equal(M.gaps(ST({},[SAL,PFL,SON])).length,0);
  assert.match(M.gaps(ST({},[PFL,SON,SAL,I('Mascara','Aqua, Cera Alba, Glycerin')]))[0].t,/Reinigung/);
  assert.equal(M.covers(ST({},[SAL]),'unrein').length,1);assert.equal(M.covers(ST({avoid:['bha']},[SAL]),'unrein').length,0)});
+test('Schrank: Deo, Seife, Haarpflege und Zahnpasta landen nie im Gesichtsplan',()=>{
+ const z=(n,l='Aqua, Glycerin, Squalane')=>M.zone(I(n,l));
+ assert.deepEqual(['Nivea Anti-Perspirant','Colgate Sensation White','Cremeseife Milch','L’Oréal Elvital Leave-In Serum','Balea Kräuterbad','Fußmaske Hornhaut Entferner','Balea Anti-Pickel Patches','Naturreines ätherisches Öl','Hyaluron Gesichtsseife','Balea Waschgel'].map(n=>z(n)),['sonst','sonst','haende','haar','koerper','fuss','punkt','sonst',null,null]);
+ assert.equal(z('Playboy VIP','Alcohol Denat., Parfum, Aqua'),'sonst');assert.equal(z('Dry Comfort','Aqua, Aluminum Chlorohydrate, Glycerin'),'sonst');assert.equal(z('Stück','Sodium Palmate, Sodium Cocoate, Aqua'),'haende');
+ const uv='Aqua, Octocrylene, Ethylhexyl Salicylate, Glycerin';assert.deepEqual(['Tagescreme LSF 15','Gesichtscreme LSF 30','Sonnencreme LSF 20'].map(n=>M.role(I(n,uv))),['pflege','sonne','sonne']);assert.equal(M.role(I('AHA Tuchmaske','Aqua, Glycolic Acid, Glycerin')),'maske')});
 test('Schrank: jede Aufgabe nur einmal, jedes Produkt landet genau an einer Stelle',()=>{
  const TAG=I('Tagescreme','Aqua, Glycerin, Panthenol'),NACHT=I('Nachtcreme','Aqua, Glycerin, Squalane, Ceramide NP'),all=[SAL,RET,PFL,SON,TAG,NACHT,I('Sonnenmilch LSF 50','Aqua, Ethylhexyl Triazone, Octocrylene'),I('Bodylotion','Aqua, Glycerin'),I('Tonerde Maske','Aqua, Kaolin, Glycerin')];
  for(const c of Object.keys(C))for(const react of['ja','nein'])for(const pod of[false,true])for(const area of AREA)for(const pick of[null,'eff']){const s=ST({c:[c],react,pod,area},all,{pick:area==='gesicht'?pick:null}),r=M.closet(s);
@@ -106,3 +111,22 @@ test('Strichcode und Name finden Produkte in den lokalen Daten',async()=>{
  assert.equal(F.find('cerave feuchtigkeitscr')[0].id,'cerave');assert.equal(F.guess('LA ROCHE-POSAY\nEFFACLAR\nDUO+M')[0].id,'eff');assert.equal(F.find('xqzzy').length,0)});
 test('Hyaluronsäure wird erkannt, auch vertippt',()=>{for(const o of['Hyaluronsäure','Hyaloronsäure','hyaluron']){assert.equal(term(o).k,'hya');assert.ok(block(pr('cerave'),A({other:o})).length)}
  assert.ok(pr('toarb').has.includes('hya'));assert.deepEqual(has(parse('Aqua, Sodium Hyaluronate, Hydrolyzed Hyaluronic Acid')),['hya'])});
+
+test('Schrank: Waschprodukte zum Abspülen gelten nie als Pflege, Tagescreme ohne LSF nie als Sonnenschutz',()=>{
+ const L=['Aqua','Glycerin','Cetyl Alcohol','Panthenol'],U=['Aqua','Glycerin','Butyl Methoxydibenzoylmethane','Ethylhexyl Salicylate','Bis-Ethylhexyloxyphenol Methoxyphenyl Triazine'];
+ for(const n of ['Clinique for Men Face Wash','Nivea Refreshing Wash Gel','La Roche Posay gel nettoyant','Neutrogena Oil-Free Acne Wash'])assert.equal(M.role({n,list:L}),'wasch',n);
+ for(const n of ['Balea Men Sensitive Tagescreme','Nivea Q10 Anti-Falten Power','Day Cream SPF 15','Night Cream 50ml','Creme 50 g'])assert.equal(M.role({n,list:U}),'pflege',n);
+ for(const n of ['Sundance Sonnencreme','Eucerin Pflege 50+','Nivea Q10 Tagescreme LSF 30','Anthelios UVmune Creme'])assert.equal(M.role({n,list:U}),'sonne',n);
+});
+
+test('Schreibweisen und einzelne Duftstoffe werden erkannt, Verwandtes nicht',()=>{
+ const J=[['duft','Linalyl Acetate'],['duft','Geranyl Acetate'],['duft','Limonène'],['duft','Eugenia Caryophyllus Oil'],['duft','Tetramethyl Acetyloctahydronaphthalenes'],['alk','Ethyl Alcohol'],['pg','Propylène Glycol'],['bha','Salicyclic Acid'],['bha','Benzyl Salicilate'],['hya','Ácido Hialurônico'],['phen','Phenoxy Ethanol'],['shea','Butyrospernum Parkii Butter']],
+  N=[['alk','Cetyl Alcohol'],['alk','Phenethyl Alcohol'],['pg','Dipropylene Glycol'],['pg','Butylene Glycol'],['bha','Salicornia Herbacea Extract'],['shea','Sodium Butyroyl Hyaluronate'],['duft','Citrus Limon Fruit Extract'],['urea','Diazolidinyl Urea'],['fett','Cetyl Palmitate']];
+ for(const[k,n]of J)assert.ok(hits([n],{avoid:[k],other:''}).length,k+' '+n);for(const[k,n]of N)assert.equal(hits([n],{avoid:[k],other:''}).length,0,k+' '+n)});
+
+test('Eigene deutsche Begriffe treffen die Namen auf der Packung',()=>{
+ for(const[w,n]of[['Pfefferminze','Mentha Piperita Oil'],['Zimt','Cinnamomum Cassia Leaf Oil'],['Milch','Hydrolyzed Milk Protein'],['SLS','Sodium Lauryl Sulfate'],['MIT','Methylisothiazolinone'],['Perubalsam','Myroxylon Pereirae Resin'],['Kolophonium','Glyceryl Rosinate'],['Rizinusöl','Ricinus Communis Seed Oil'],['Zitrone','Citrus Limon Peel Oil']]){assert.ok(hits([n],{avoid:[],other:w}).length,w);assert.deepEqual(unknown({other:w}),[],w)}
+ assert.equal(hits(['Tyrosine'],{avoid:[],other:'Kolophonium'}).length,0);assert.equal(hits(['Ethylhexyl Methoxycinnamate'],{avoid:[],other:'Zimt'}).length,0);assert.deepEqual(unknown({other:'Nickel'}),['Nickel'])});
+
+test('Mineralischer Sonnenschutz zählt als Sonnenschutz, After Sun nicht',()=>{const L=['Aqua','Zinc Oxide','Glycerin','Squalane'];
+ for(const n of['Bepanthen Soleil Crème Minérale bébé','Shiseido Clear Sunscreen Stick'])assert.equal(M.role({n,list:L}),'sonne',n);for(const n of['After Sun Lotion','Après Soleil Lait'])assert.notEqual(M.role({n,list:L}),'sonne',n)});

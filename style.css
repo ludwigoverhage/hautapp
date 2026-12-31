@@ -1,5 +1,8 @@
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#ececee,#111214);--card:light-dark(#fff,#1c1d20);--ink:light-dark(#17181a,#eeeff1);--soft:light-dark(#5a5d63,#abaeb5);--line:light-dark(#c6c8cc,#45474d);--acc:light-dark(#1f5fbf,#7fb0f5);--on:light-dark(#fff,#111214);--tint:light-dark(#e4e5e8,#2c2e33)}
+:root{color-scheme:light dark;--bg:#ececee;--card:#fff;--ink:#17181a;--soft:#5a5d63;--line:#c6c8cc;--acc:#1f5fbf;--on:#fff;--tint:#e4e5e8}
+@media(prefers-color-scheme:dark){:root{--bg:#111214;--card:#1c1d20;--ink:#eeeff1;--soft:#abaeb5;--line:#45474d;--acc:#7fb0f5;--on:#111214;--tint:#2c2e33}}
+/* neuere Browser, folgt auch data-theme */
+@supports(color:light-dark(red,red)){:root{--bg:light-dark(#ececee,#111214);--card:light-dark(#fff,#1c1d20);--ink:light-dark(#17181a,#eeeff1);--soft:light-dark(#5a5d63,#abaeb5);--line:light-dark(#c6c8cc,#45474d);--acc:light-dark(#1f5fbf,#7fb0f5);--on:light-dark(#fff,#111214);--tint:light-dark(#e4e5e8,#2c2e33)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -60,3 +63,4 @@ details.log summary{font-weight:700}details.log summary .s{font-weight:400}detai
 .sec{margin:22px 0 10px}.inrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.prow{display:flex;align-items:stretch;border-top:1px solid var(--line)}.prow .hit{border-top:0;flex:1}.plus{flex:none;width:44px;height:44px;align-self:center;border-radius:50%;border:2px solid var(--acc);background:none;color:var(--acc);font-size:24px;font-weight:700;line-height:1;padding:0}.plus:disabled{background:var(--acc);color:var(--on);font-size:18px}
 select{width:100%;font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-height:46px;margin:0 0 12px}details.sub>summary{font-weight:800;padding:10px 0;margin-bottom:6px}
 .warn .s{color:inherit;opacity:.8}
+details.card>summary{margin:-20px;padding:20px}details.card[open]>summary{margin-bottom:-8px}

@@ -7,7 +7,7 @@ import * as F from './suche.js';
 import {item,role,ROLE,used,gaps,schedule,have,closet,zone} from './meine.js';
 import {pod,POD} from './pod.js';
 const FLAGS=[['atem','Schwellung im Gesicht oder Atemnot'],['wund','Offene, nässende oder eitrige Stellen'],['fieber','Fieber oder starke Schmerzen'],['mal','Muttermal, das sich verändert, juckt oder blutet'],['schnell','Ausschlag, der sich schnell ausbreitet'],['lang','Heilt oder bessert sich seit Wochen nicht'],['kind','Es geht um ein Kind unter 16']];
-const NEW=()=>({v:1,step:0,tab:'heute',a:{c:[],area:'gesicht',type:null,react:null,since:null,avoid:[],other:'',flags:[],noflag:false,preg:null,rx:null,note:'',pod:false},pick:null,start:null,done:{},log:[],photos:[],day:null,pause:false,tried:[],check:null,fu:null,mine:[]});
+const NEW=()=>({v:1,g:Date.now(),step:0,tab:'heute',a:{c:[],area:'gesicht',type:null,react:null,since:null,avoid:[],other:'',flags:[],noflag:false,preg:null,rx:null,note:'',pod:false},pick:null,start:null,done:{},log:[],photos:[],day:null,pause:false,tried:[],check:null,fu:null,mine:[]});
 let st=NEW(),msg='',paste='',mname='',shot=false,busy='',cur=null,found=[],q='',sub='';const opened=new Set();
 const K='hautapp-v1';
 let info=location.hash==='#datenschutz',inst=null;
@@ -34,7 +34,7 @@ function quiz(){const a=st.a,i=st.step,h=head(`<span class="s">Schritt ${i+1} vo
  if(i===2)return h+`<h1>Was verträgst du nicht?</h1><p class="s">Nichts bekannt? Dann einfach weiter.</p><div class="chips">${S.filter(x=>TOP.includes(x[0])).map(([k,t])=>chip('avoid',k,t,a.avoid.includes(k))).join('')}</div><details class="card" data-k="mehrstoffe" ${opened.has('mehrstoffe')||a.avoid.some(k=>!TOP.includes(k))?'open':''}><summary>Weitere Stoffe</summary><div class="chips" style="margin:0">${S.filter(x=>!TOP.includes(x[0])).map(([k,t])=>chip('avoid',k,t,a.avoid.includes(k))).join('')}</div></details><label for="other">Etwas anderes? Mit Komma trennen</label><input type="text" id="other" data-in="other" value="${E(a.other)}" placeholder="z. B. Teebaumöl, Soja" autocomplete="off"><div id="ohint" aria-live="polite">${ohint()}</div>`+nx(true);
  return h+`<h1>Kurzer Sicherheitscheck</h1><fieldset><legend>Trifft etwas davon zu?</legend><div class="chips">${FLAGS.map(([k,t])=>chip('flags',k,t,a.flags.includes(k))).join('')}${chip('noflag','1','Nichts davon',a.noflag)}</div></fieldset>`+one('Schwanger oder stillend?','preg',[jn,jj])+one('Benutzt du verschriebene Hautmittel, etwa Cortison oder Retinoide?','rx',[jn,jj])+nx((a.flags.length||a.noflag)&&a.preg&&a.rx,'Fertig')}
 
-function doctor(){const em=st.a.flags.includes('atem');return head()+`<h1>${em?'Hol dir jetzt sofort Hilfe':'Das sollte sich ein Arzt ansehen'}</h1><div class="card warn"><p>${em?'Atemnot oder eine Schwellung im Gesicht kann ein Notfall sein.':'Bei deinen Angaben empfehlen wir keine Creme, denn sie könnte eine nötige Behandlung verzögern.'}</p><p><b>${em?'Notruf: <a href="tel:112">112</a>':'Ärztlicher Bereitschaftsdienst: <a href="tel:116117">116 117</a>'}</b></p><p>Angegeben: ${st.a.flags.map(f=>FLAGS.find(x=>x[0]===f)[1]).join('; ')}</p></div>${report()}<div class="row"><button class="alt" data-do="edit">Angaben ändern</button></div>`}
+function doctor(){const em=st.a.flags.includes('atem');return head()+`<h1>${em?'Hol dir jetzt sofort Hilfe':'Das sollte sich ein Arzt ansehen'}</h1><div class="card warn"><p>${em?'Atemnot oder eine Schwellung im Gesicht kann ein Notfall sein.':'Bei deinen Angaben empfehlen wir keine Creme, denn sie könnte eine nötige Behandlung verzögern.'}</p><p><b>${em?'Notruf: <a href="tel:112">112</a>':'Ärztlicher Bereitschaftsdienst: <a href="tel:116117">116 117</a>'}</b></p><p>Angegeben: ${st.a.flags.map(f=>FLAGS.find(x=>x[0]===f)[1]).join('; ')}</p></div>${report(1)}<div class="row"><button class="alt" data-do="edit">Angaben ändern</button></div>`}
 
 function reco(){const a=st.a,r=rank(a,st.tried).sort((x,y)=>(y.id===st.pick)-(x.id===st.pick));
  const G=goal(a),fits=p=>G.some(c=>p.fit[c]),left=a.c.filter(c=>!G.includes(c)),out=P.filter(p=>fits(p)&&block(p,a).some(t=>!t.startsWith('Nur ')));
@@ -64,7 +64,7 @@ function result(){const c=closet(st),n=used(st).length,g=gaps(st),m=msg?`<p role
 function plan(){const t=today(),k=st.day||t,wd=(pd(t).getDay()+6)%7,mon=add(t,-wd),p=pr(st.pick)||{},ss=schedule(st,k);
  if(!st.pick&&!used(st).length)return head()+`<h1>Heute</h1><div class="card"><h2>Noch kein Plan</h2><p>Trag ein, was du zu Hause hast. Daraus macht die App deinen Plan.</p><div class="row"><button class="go" data-tab="produkte">Produkte eintragen</button><button class="alt" data-tab="creme">Empfehlung ansehen</button></div></div>`;
  const days=[0,1,2,3,4,5,6].map(i=>{const d=add(mon,i);return`<button class="day ${p.act&&active(st,d)?'a':''}" data-day="${d}" aria-pressed="${d===k}" aria-label="${fmt(d,{weekday:'long',day:'numeric',month:'long'})}${p.act&&active(st,d)?', Wirkstoffabend':''}">${['Mo','Di','Mi','Do','Fr','Sa','So'][i]}${p.act?'<i></i>':'<br>'}${pd(d).getDate()}</button>`}).join('');
- return head(st.pick?`<span class="s">Tag ${diff(st.start,t)+1}</span>`:'')+`<h1>${k===t?'Heute':fmt(k,{weekday:'long'})}</h1>${follow(t)}<div class="card"><div class="week">${days}</div>${p.act?'<p class="s">Blauer Punkt: Abend mit Wirkstoff.</p>':''}
+ return head(st.pick?`<span class="s">Tag ${Math.max(1,diff(st.start,t)+1)}</span>`:'')+`<h1>${k===t?'Heute':fmt(k,{weekday:'long'})}</h1>${follow(t)}<div class="card"><div class="week">${days}</div>${p.act?'<p class="s">Blauer Punkt: Abend mit Wirkstoff.</p>':''}
  ${ss.length?ss.map(([s,w,q,x],i)=>{const on=!!st.done[k+s],f=k>t;return`${i&&ss[i-1][1]===w?'':`<h3>${w}</h3>`}<button class="step" data-done="${k+s}" aria-pressed="${on}" ${f?'disabled':''}><u>${on?'✓':''}</u><span><b>${E(q.n)}</b><span class="s">${x}</span></span></button>`}).join(''):`<p>${st.pause?'Pause: Trage die Creme vorerst nicht auf.':st.pick?'Dein Plan beginnt am '+fmt(st.start)+'.':'Für diesen Tag ist nichts eingeplant. Unter „Schrank“ siehst du, warum.'}</p>`}</div>
  ${st.pause&&st.fu!=='schlecht'?`<div class="card warn"><h2>${p.act?'Wirkstoff pausiert':'Creme pausiert'}</h2><p>Du hast eine Reaktion gemeldet. Mach erst weiter, wenn die Haut ganz ruhig ist. Klingt es nicht ab, geh zum Arzt.</p><button class="alt" style="border-color:currentColor" data-do="resume">Haut ist ruhig, langsam neu starten</button></div>`:''}
  ${st.pick?`<div class="card"><h2>Wie geht es deiner Haut?</h2><div class="chips" style="margin:0"><button class="chip" data-log="gut">Verträgt es gut</button><button class="chip" data-log="leicht">Leicht gereizt</button><button class="chip" data-log="stark">Brennt oder juckt stark</button></div>${msg?`<p role="status" style="margin:12px 0 0"><b>${msg}</b></p>`:''}${st.check&&!st.fu&&!st.pause&&!due(st,t)?`<p class="s" style="margin:12px 0 0">Ob sie hilft, fragt die App ab dem ${fmt(st.check)}.</p>`:''}</div>`:''}`}
@@ -94,7 +94,7 @@ function cause(){const l=seen(),bad=l.filter(x=>!x.ok),good=l.filter(x=>x.ok),t=
  const li=x=>`<div class="log"><b>${E(x.n)}</b><br><span class="s">${x.ok?'Gut vertragen':'Nicht vertragen'}</span>${x.i>=0?` <button class="txt" data-drop="${x.i}">Entfernen</button>`:''}</div>`;
  const known=x=>x.k?st.a.avoid.includes(x.k):terms(st.a.other).some(o=>o.toLowerCase()===x.name.toLowerCase());
  const row=x=>`<div class="log"><b>${E(x.name)}</b><p class="s">In ${x.bad.length} von ${bad.length} nicht vertragenen Produkten${good.length?', in keinem gut vertragenen':''}</p>${known(x)?'<span class="tag">Wird schon aussortiert</span>':`<button class="alt" data-avoid="${E(x.k?'§'+x.k:x.name)}">Künftig aussortieren</button>`}</div>`;
- return`<div class="card"><h2>Mögliche Auslöser</h2>${bad.length<2?`<p>Hast du mindestens zwei Produkte nicht vertragen, vergleicht die App ihre Inhaltsstoffe und zeigt, was sie gemeinsam haben.</p>`:t.sus.length?`<p>Diese Stoffe stecken in mehreren Produkten, die du nicht vertragen hast.</p>${t.sus.slice(0,5).map(row).join('')}${t.sus.length>5?`<details><summary>Weitere gemeinsame Stoffe (${t.sus.length-5})</summary>${t.sus.slice(5).map(row).join('')}</details>`:''}`:'<p>Die Produkte haben keinen auffälligen Stoff gemeinsam. Vielleicht liegt es an etwas anderem, zum Beispiel an zu vielen neuen Produkten auf einmal.</p>'}
+ return`<div class="card">${bad.length<2?`<p>Hast du mindestens zwei Produkte nicht vertragen, vergleicht die App ihre Inhaltsstoffe und zeigt, was sie gemeinsam haben.</p>`:t.sus.length?`<p>Diese Stoffe stecken in mehreren Produkten, die du nicht vertragen hast.</p>${t.sus.slice(0,5).map(row).join('')}${t.sus.length>5?`<details><summary>Weitere gemeinsame Stoffe (${t.sus.length-5})</summary>${t.sus.slice(5).map(row).join('')}</details>`:''}`:'<p>Die Produkte haben keinen auffälligen Stoff gemeinsam. Vielleicht liegt es an etwas anderem, zum Beispiel an zu vielen neuen Produkten auf einmal.</p>'}
  ${bad.length>1?`${t.ok.length?`<p class="s">Eher unverdächtig, weil auch in gut vertragenen Produkten: ${E(t.ok.map(x=>x.name).join(', '))}</p>`:''}${t.fill.length?`<p class="s">Übliche Grundstoffe, selten der Grund: ${E(t.fill.map(x=>x.name).join(', '))}</p>`:''}<p class="s">Das ist nur ein Hinweis. Auch andere Produkte, die du gleichzeitig benutzt hast, können der Grund sein. Sicherheit gibt ein Allergietest in der Hautarztpraxis.</p>`:''}
  ${l.length?`<details><summary>Deine Produkte (${l.length})</summary>${l.map(li).join('')}</details>`:''}<div class="row"><button class="alt" data-tab="produkte">Produkt hinzufügen</button></div></div>`}
 // Nachfrage nach einigen Wochen
@@ -110,18 +110,19 @@ function prods(){if(paste.trim()&&(cur?.n||shot))return head()+back('Neue Suche'
 const key=o=>o.id?'i'+o.id:'c'+o.code;
 const prow=o=>{const k=E(key(o)),i=st.mine.some(x=>x.use&&(o.id?x.id===o.id:x.code===o.code));return`<div class="prow"><button class="hit" data-hit="${k}"><b>${E(o.n)}</b><span class="s">${o.id?'Mit Empfehlung und Preis':'Strichcode …'+E(o.code.slice(-4))}</span></button><button class="plus" data-add="${k}" aria-label="${E(o.n)} in den Schrank" ${i?'disabled':''}>${i?'✓':'+'}</button></div>`};
 const putin=o=>{let m=st.mine.find(x=>o.id?x.id===o.id:o.code&&x.code===o.code);if(!m){const l=o.id?null:F.stoffe(o);if(l)learn(l);m={u:uid(),...(o.id?{id:o.id}:{n:o.n,list:l,code:o.code})};st.mine.push(m)}if(!m.use){m.use=1;m.d=today();delete m.ok}return m};
-function plist(){const l=q.trim().length>1?F.find(q,10):found;return l.length?l.map(prow).join(''):q.trim().length>1?`<p class="s">${F.loaded()?'Nichts gefunden. Fotografiere die Inhaltsstoffe.':'Produktdaten werden geladen …'}</p>`:''}
+function plist(){const l=q.trim().length>1?F.find(q,10):found;return l.length?l.map(prow).join(''):q.trim().length>1?`<p class="s">${F.loaded()?'Nichts gefunden. Fotografiere die Inhaltsstoffe.':nodata?'Die Produktdaten ließen sich nicht laden. Dafür brauchst du einmal Internet.':'Produktdaten werden geladen …'}</p>`:''}
 const mineOf=()=>cur&&st.mine.find(x=>cur.id?x.id===cur.id:cur.code?x.code===cur.code:x.u===cur.u);
 // Produkt aus der Suche oder über den Strichcode öffnen
 function open(o){cur=o.id?{id:o.id,n:o.n}:{code:o.code,n:o.n,u:o.u,src:o.l?1:0};paste=(o.id?pr(o.id).list:o.l?F.stoffe(o):o.list).join(', ');mname=o.n;shot=false;q='';found=[]}
 
+const pn=i=>pr(i)?.n||'früheres Produkt';
 const LT={gut:'Gut vertragen',leicht:'Leicht gereizt',stark:'Brennt oder juckt stark',hilft:'Creme hilft',kaum:'Creme hilft kaum',schlecht:'Haut ist schlechter geworden'};
 const SUBS={fotos:'Verlauf und Fotos',ausloeser:'Mögliche Auslöser',bericht:'Bericht für die Hautarztpraxis'};
 function diary(){const row=(t,x,d)=>`<button class="hit go2" ${d}><b>${t}</b><span class="s">${x}</span></button>`;
  if(!sub)return head()+`<h1>Mehr</h1><div class="card menu">${row(SUBS.fotos,'Hautfotos und gemeldete Reaktionen','data-sub="fotos"')}${row(SUBS.ausloeser,'Was haben unverträgliche Produkte gemeinsam?','data-sub="ausloeser"')}${row(SUBS.bericht,'Zum Kopieren und Mitnehmen','data-sub="bericht"')}${row('Meine Angaben ändern','Hautproblem, Unverträglichkeiten','data-do="edit"')}${inst?row('Als App installieren','Läuft dann auch ohne Internet','data-do="inst"'):''}${row('Datenschutz und Daten löschen','Alles bleibt auf deinem Gerät','data-do="info"')}</div>`;
- const h=head()+back('Mehr','data-sub=""');if(sub==='ausloeser')return h+cause();if(sub==='bericht')return h+report();
+ const h=head()+back('Mehr','data-sub=""');if(sub==='ausloeser')return h+`<h1>${SUBS.ausloeser}</h1>`+cause();if(sub==='bericht')return h+`<h1>${SUBS.bericht}</h1>`+report();
  return h+`<h1>${SUBS.fotos}</h1><div class="card"><h2>Fotos</h2><div class="ph">${st.photos.map((f,i)=>`<div><img src="${E(f.src)}" alt="Hautfoto vom ${fmt(f.d)}"><span class="s">${fmt(f.d)}</span><br><button class="txt" data-del="${i}">Löschen</button></div>`).join('')}</div><label class="alt pic" for="foto">Hautfoto hinzufügen</label><input type="file" id="foto" accept="image/*"><p class="s" style="margin:0">Zum Vergleichen, am besten bei gleichem Licht. Die App wertet sie nicht aus.</p>${msg?`<p role="status" style="margin:12px 0 0"><b>${msg}</b></p>`:''}</div>
- <div class="card"><h2>Reaktionen</h2>${st.log.length?st.log.slice().reverse().map(l=>`<div class="log"><b>${LT[l.r]}</b><br><span class="s">${fmt(l.d)}, ${pr(l.p).n}</span></div>`).join(''):'<p class="s" style="margin:0">Noch nichts notiert. Das geht unter „Heute“.</p>'}</div>`}
+ <div class="card"><h2>Reaktionen</h2>${st.log.length?st.log.slice().reverse().map(l=>`<div class="log"><b>${LT[l.r]}</b><br><span class="s">${fmt(l.d)}, ${pn(l.p)}</span></div>`).join(''):'<p class="s" style="margin:0">Noch nichts notiert. Das geht unter „Heute“.</p>'}</div>`}
 function rtext(){const a=st.a,L={trocken:'trocken',normal:'normal',misch:'Mischhaut',oelig:'fettig',tage:'seit Tagen',wochen:'seit Wochen',monate:'länger als 3 Monate'};return[
 'Hautbericht vom '+fmt(today(),{day:'numeric',month:'long',year:'numeric'}),
 'Problem: '+a.c.map(c=>C[c][0]).join(', ')+' ('+(a.area==='koerper'?'Körper oder Hände':'Gesicht')+')'+(a.since?', '+L[a.since]:''),
@@ -131,15 +132,23 @@ function rtext(){const a=st.a,L={trocken:'trocken',normal:'normal',misch:'Mischh
 'Schwanger oder stillend: '+a.preg+', verschriebene Hautmittel: '+a.rx,
 st.pick?'Benutzt seit '+fmt(st.start)+': '+pr(st.pick).n:'',
 ...(c=>[['Benutzt nach Plan: ',c.use.filter(e=>!e.x.rec)],['Hat zu Hause, lässt weg: ',c.skip]].filter(x=>x[1].length).map(([t,l])=>t+l.map(e=>e.x.n).join(', ')))(closet(st)),
-st.tried.length?'Ohne Erfolg probiert: '+st.tried.map(i=>pr(i).n).join(', '):'',
-...st.log.map(l=>fmt(l.d)+': '+LT[l.r]+' ('+pr(l.p).n+')'),...(l=>l.length?['Weitere nicht vertragene Produkte: '+l.map(x=>x.id?pr(x.id)?.n:x.n).join(', ')]:[])(st.mine.filter(x=>x.ok===0))].filter(Boolean).join('\n')}
-const report=()=>`<div class="card"><h2>Bericht für die Hautarztpraxis</h2><pre id="rep">${E(rtext())}</pre><div class="row"><button class="alt" data-do="copy">Bericht kopieren</button></div></div>`;
+st.tried.length?'Ohne Erfolg probiert: '+st.tried.map(pn).join(', '):'',
+...st.log.map(l=>fmt(l.d)+': '+LT[l.r]+' ('+pn(l.p)+')'),...(l=>l.length?['Weitere nicht vertragene Produkte: '+l.map(x=>x.id?pr(x.id)?.n:x.n).join(', ')]:[])(st.mine.filter(x=>x.ok===0))].filter(Boolean).join('\n')}
+const report=t=>`<div class="card">${t?'<h2>Bericht für die Hautarztpraxis</h2>':''}<pre id="rep">${E(rtext())}</pre><div class="row"><button class="alt" data-do="copy">Bericht kopieren</button></div></div>`;
 
 const app=document.getElementById('app'),nv=document.getElementById('navi');
 function draw(top){const w=info||!st.ok,q=st.step<4,d=!q&&st.a.flags.length,pl=!w&&!q&&!d;
  app.innerHTML=(info?privacy():!st.ok?start():q?quiz():d?doctor():{heute:plan,creme:result,produkte:prods,verlauf:diary}[st.tab]())+`<p class="s foot">Testversion für Kosmetik, nicht ärztlich geprüft. Ersetzt keinen Arzt.</p>`;
  nv.innerHTML=pl?`<nav aria-label="Bereiche">${[['heute','Heute'],['creme','Schrank'],['produkte','Scannen'],['verlauf','Mehr']].map(([k,t])=>`<button data-tab="${k}" ${st.tab===k?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`:'';
- save();if(top)scrollTo(0,0)}
+ save();if(top)scrollTo(0,0);note()}
+// Zurück-Taste des Handys: geht eine Ansicht zurück, statt die App zu verlassen
+let last='';
+const spot=()=>({gen:st.g,step:st.step,tab:st.tab,sub,info,cur,paste,mname,shot,q}),view=x=>[x.gen,x.step<4?'q'+x.step:x.tab+x.sub+(x.tab==='produkte'&&(x.cur?.n||x.shot)?x.cur?.n||'foto':''),x.info,!!st.ok].join('|');
+function note(){const x=spot(),v=view(x);try{if(v===last)history.replaceState(x,'');else if(last)history.pushState(x,'');else history.replaceState(x,'')}catch(e){}last=v}
+addEventListener('popstate',e=>{const x=e.state;if(!x)return;if(x.gen===st.g&&st.ok){st.step=x.step;st.tab=x.tab;({sub,info,cur,paste,mname,shot}=x);q=x.q||''}else info=false;msg='';busy='';last=view(spot());draw(1)});
+// Am nächsten Tag weitergeöffnet: auf den neuen Tag springen
+let shown=today();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shown!==today()){shown=today();st.day=null;if(st.ok&&st.step===4&&st.tab==='heute'&&!info)draw()}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const D=b.dataset,a=st.a;let top=0;
  if(D.do!=='wipe')delete st.ask;
  if(D.log===undefined)msg='';if(D.keep===undefined)busy='';
@@ -178,22 +187,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(D.do==='copy'){const t=rtext();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>b.textContent='Kopiert').catch(()=>{getSelection().selectAllChildren(document.getElementById('rep'));b.textContent='Text ist markiert'});return}
  else return;
  const sel=Object.entries(D).map(([k,v])=>`[data-${k}="${v}"]`).join('');draw(top);if(!top)document.querySelector('button'+sel)?.focus({preventScroll:true})});
-document.addEventListener('input',e=>{if(e.target.id==='other'){st.a.other=e.target.value;save();document.getElementById('ohint').innerHTML=ohint()}if(e.target.id==='mname')mname=e.target.value;if(e.target.id==='inci'){paste=e.target.value;cur=cur?.code&&!cur.src?cur:null;if(!paste.trim())shot=false;document.getElementById('pcheck').innerHTML=pcheck()}if(e.target.id==='q'){q=e.target.value;found=[];const u=()=>{const o=document.getElementById('plist');if(o)o.innerHTML=plist()};u();if(!F.loaded())F.load().then(u).catch(()=>{busy='Die Produktdaten ließen sich nicht laden.'})}});
+document.addEventListener('input',e=>{if(e.target.id==='other'){st.a.other=e.target.value;save();document.getElementById('ohint').innerHTML=ohint()}if(e.target.id==='mname')mname=e.target.value;if(e.target.id==='inci'){paste=e.target.value;cur=cur?.code&&!cur.src?cur:null;if(!paste.trim())shot=false;document.getElementById('pcheck').innerHTML=pcheck()}if(e.target.id==='q'){q=e.target.value;found=[];note();const u=()=>{const o=document.getElementById('plist');if(o)o.innerHTML=plist()};u();if(!F.loaded()){nodata=false;F.load().then(u).catch(()=>{nodata=true;u()})}}});
 document.addEventListener('change',e=>{const u=e.target.dataset?.art;if(!u)return;const m=st.mine.find(x=>x.u===u);m.art=e.target.value;delete m.f;draw()});
-let reading=false;
+let nodata=false,reading=false;
+// Strichcode suchen, bei Bedarf noch einmal aufgehellt und gedreht
+async function scan(T,c){const g=x=>F.barcode(x.getContext('2d').getImageData(0,0,x.width,x.height)).catch(e=>(console.warn(e),null));let r=await g(c);if(r)return r;const b=T.bright(c);return await g(b)||await g(T.turn(b,90))}
 // Mehrere Fotos auf einmal: nur Strichcodes, der Rest wird einzeln fotografiert
 async function many(fs){reading=true;msg='';let ok=0,no=0,i=0;const T=await import('./foto.js'),say=t=>{busy=t;const o=document.getElementById('ostat');if(o)o.innerHTML=`<b>${E(t)}</b>`};
- try{await F.load();for(const f of fs){say(`Foto ${++i} von ${fs.length} wird geprüft …`);try{const c=await T.shrink(f),code=await F.barcode(c.getContext('2d').getImageData(0,0,c.width,c.height)),m=code&&st.mine.find(x=>x.code===code),o=code&&F.byCode(code);if(m||o){if(m){m.use=1;m.d??=today()}else putin(o);ok++}else no++}catch(x){console.warn(x);no++}}
+ try{await F.load();for(const f of fs){say(`Foto ${++i} von ${fs.length} wird geprüft …`);try{const c=await T.shrink(f),code=await scan(T,c),m=code&&st.mine.find(x=>x.code===code),o=code&&F.byCode(code);if(m||o){if(m){m.use=1;m.d??=today()}else putin(o);ok++}else no++}catch(x){console.warn(x);no++}}
   busy=`${ok} von ${fs.length} Fotos erkannt.`+(no?` ${no===1?'Eins fehlt':no+' fehlen'} noch. Fotografiere sie einzeln, am besten die Inhaltsstoffe.`:'')}
  catch(x){busy='Die Produktdaten ließen sich nicht laden. Prüf deine Internetverbindung.'}
  reading=false;save();if(st.tab==='produkte'&&!info&&st.step===4)draw(1)}
 // Ein Foto, drei Wege: erst Strichcode, dann Inhaltsstoffe, dann Name der Vorderseite
 document.addEventListener('change',async e=>{const f=e.target.id==='pack'&&e.target.files[0];if(!f||reading)return;if(e.target.files.length>1)return many([...e.target.files]);reading=true;const say=t=>{busy=t;const o=document.getElementById('ostat');if(o)o.innerHTML=`<b>${E(t)}</b>`};say('Foto wird geprüft …');
  const keepcode=cur?.code&&!cur.src&&!cur.n?cur.code:null;paste='';cur=null;found=[];q='';mname='';shot=false;
- try{const T=await import('./foto.js'),c=await T.shrink(f),data=F.load().catch(()=>null),code=await F.barcode(c.getContext('2d').getImageData(0,0,c.width,c.height)).catch(x=>(console.warn(x),null));await data;
+ try{const T=await import('./foto.js'),c=await T.shrink(f),data=F.load().catch(()=>null),code=await scan(T,c);await data;
   if(code){const m=st.mine.find(x=>x.code===code),o=m||F.byCode(code);if(o){open(m?{...m}:o);say('')}else{cur={code,n:''};say(F.loaded()?'Strichcode erkannt, aber das Produkt ist noch nicht dabei. Fotografiere jetzt die Inhaltsstoffe, dann merkt es sich die App.':'Die Produktdaten ließen sich nicht laden. Prüf deine Internetverbindung.')}}
-  else{const p=n=>say(n?`Foto wird gelesen, ${Math.round(n*100)} %`:'Texterkennung wird geladen …');let t=await T.read(c,p),l=fix(parse(t));
-   if(l.length>4&&l.filter(x=>inDict(x)||has([x]).length).length>=l.length*.25){paste=l.join(', ');shot=true;if(keepcode)cur={code:keepcode,n:''};say('')}
+  else{const p=n=>say(n?`Foto wird gelesen, ${Math.round(n*100)} %`:'Texterkennung wird geladen …');const good=l=>l.length>4&&l.filter(x=>inDict(x)||has([x]).length).length>=l.length*.25,w=T.skew(c);let t=await T.read(w?T.turn(c,w):c,p),l=fix(parse(t));if(w&&!good(l)){const t2=await T.read(c,p),l2=fix(parse(t2));if(good(l2)){t=t2;l=l2}else t+='\n'+t2}
+   if(good(l)){paste=l.join(', ');shot=true;if(keepcode)cur={code:keepcode,n:''};say('')}
    else{found=F.guess(t);if(found.length<3){t+='\n'+await T.read(c,p,'11');found=F.guess(t)}if(keepcode)cur={code:keepcode,n:''};say(found.length?'Meinst du eins davon? Tippe es an.':'Darauf konnte die App nichts erkennen. Geh näher ran, achte auf Licht und fotografiere den Strichcode oder nur die Inhaltsstoffe.')}}}
  catch(x){console.warn(x);say(x.message==='Bild'?'Dieses Bild konnte nicht geöffnet werden.':'Das Foto ließ sich nicht lesen. Prüf deine Internetverbindung oder such den Namen.')}
  reading=false;if(st.tab==='produkte'&&!info&&st.step===4)draw(!!cur?.n||shot)});
@@ -202,7 +213,7 @@ document.addEventListener('change',e=>{const f=e.target.id==='foto'&&e.target.fi
  im.onload=()=>{const z=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*z;c.height=im.height*z;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);st.photos.push({d:today(),src:c.toDataURL('image/jpeg',.75)});msg=save()?'Foto gespeichert.':'Foto ist nur bis zum Schließen da, der Speicher ist voll oder gesperrt.';draw()};
  im.onerror=()=>{msg='Dieses Bild konnte nicht gelesen werden.';draw()};im.src=u});
 function recheck(){if(st.pick&&(!pr(st.pick)||block(pr(st.pick),st.a).length)){st.pick=null;st.pause=false;st.fu=null;st.check=null;st.tab='creme'}}
-function boot(d){try{const s=d?.st||JSON.parse(localStorage.getItem(K));if(s?.v===1)st={...NEW(),...s}}catch(e){}
+function boot(d){try{const s=d?.st||JSON.parse(localStorage.getItem(K));if(s?.v===1)st={...NEW(),...s,day:null}}catch(e){}
  if(d?.paste){paste=d.paste;mname=d.mname||'';shot=!!d.shot;cur=d.cur||null}
  st.a.c=cs(st.a);st.mine.forEach(x=>{x.u??=uid();if(x.list)learn(x.list)});
  // Ältere Stände ergänzen. Passt die Creme nach den neuen Regeln nicht mehr, kommt eine neue Empfehlung
