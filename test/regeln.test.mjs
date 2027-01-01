@@ -130,3 +130,10 @@ test('Eigene deutsche Begriffe treffen die Namen auf der Packung',()=>{
 
 test('Mineralischer Sonnenschutz zählt als Sonnenschutz, After Sun nicht',()=>{const L=['Aqua','Zinc Oxide','Glycerin','Squalane'];
  for(const n of['Bepanthen Soleil Crème Minérale bébé','Shiseido Clear Sunscreen Stick'])assert.equal(M.role({n,list:L}),'sonne',n);for(const n of['After Sun Lotion','Après Soleil Lait'])assert.notEqual(M.role({n,list:L}),'sonne',n)});
+
+test('Suche verzeiht Tippfehler und schlägt bei Unsinn nichts vor',async()=>{await F.load();
+ for(const[q,r]of[['maybeline',/maybelline/i],['niveacreme',/^nivea creme$/i],['nievea creme',/^nivea creme$/i],['cetafil',/cetaphil/i],['bepanten',/bepanthen/i],['sebamet',/sebamed/i],['la roche possay',/la roche-posay/i],['garnier mizellenwasser',/garnier.*micell/i]]){assert.equal(F.find(q).length,0,q);assert.match(F.suggest(q)[0].n,r,q)}
+ for(const q of['xyzqwert','qqqq wwww'])assert.deepEqual(F.suggest(q),[],q)});
+test('Gegen Flecken und Unreinheiten am Körper gibt es auch ohne Salicylsäure etwas',()=>{
+ for(const c of['unrein','flecken','fettig'])for(const o of[{preg:'ja'},{avoid:['bha']},{avoid:['phen']}]){const r=rank(A({c:[c],area:'koerper',...o}));assert.ok(r[0]?.act,c+JSON.stringify(o));assert.ok(r.every(p=>!block(p,A({c:[c],area:'koerper',...o})).length))}
+ assert.ok(rank(A({c:['flecken'],avoid:['phen']}))[0].act)});
