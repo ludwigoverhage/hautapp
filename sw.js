@@ -1,6 +1,6 @@
 // Bei jeder Änderung an der App die Nummer erhöhen.
-const V='hautapp-21',F=['./','style.css','app.js','produkte.js','regeln.js','stoffe.js','ausloeser.js','note.js','foto.js','suche.js','meine.js','pod.js','bilder.js','fonts/figtree.woff2','manifest.webmanifest','icons/192.png','icons/512.png','icons/180.png'];
-const G='gross-1',N='daten-3'; // G: Texterkennung und Strichcode, N: Produktdaten. Nummer erhöhen, wenn sich diese Dateien ändern
+const V='hautapp-22',F=['./','style.css','app.js','produkte.js','regeln.js','stoffe.js','ausloeser.js','note.js','foto.js','suche.js','meine.js','pod.js','bilder.js','fonts/figtree.woff2','manifest.webmanifest','icons/192.png','icons/512.png','icons/180.png'];
+const G='gross-1',N='daten-4'; // G: Texterkennung und Strichcode, N: Produktdaten. Nummer erhöhen, wenn sich diese Dateien ändern
 addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==G&&x!==N).map(x=>caches.delete(x)))).then(()=>caches.open(G)).then(async c=>{for(const r of await c.keys())if(r.url.includes('/daten/'))await c.delete(r)}).then(()=>clients.claim())));
 addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

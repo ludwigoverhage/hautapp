@@ -103,20 +103,44 @@ near={}
 for k in known:
     if len(k)>=8 and cnt[k]>=12:
         for d in dele(k): near.setdefault(d,k)
+# Gelesener Text verliert oft Leerzeichen: ohne Leerzeichen vergleichen
+eng=lambda z:re.sub(r'[\s.\-]+','',z.lower());dicht={}
+for k in sorted(known,key=lambda k:cnt[k]):
+    if len(k)>=8: dicht[eng(k)]=k
+nah={}
+for k,v in dicht.items():
+    if len(k)>=9 and cnt[v]>=12:
+        for d in dele(k): nah.setdefault(d,v)
 def repair(z):
     k=z.lower()
+    if not isknown(z) and len(k)>=8:
+        e=eng(z)
+        if e in dicht: return dicht[e]
+        for d in dele(e):
+            if d in nah and re.findall(r'\d+',nah[d])==re.findall(r'\d+',k): return nah[d]
     if isknown(z) or len(k)<8: return z
     for d in dele(k):
         if d in near and abs(len(near[d])-len(k))<2 and re.findall(r'\d+',near[d])==re.findall(r'\d+',k): return near[d]
     return z
-START=re.compile(r'\b(ingredients?|inhaltsstoffe|inci|ingr[ée]dients?|bestandteile|zutaten|ingredienti|ingredient[eë]n|ingredientes|składniki|sastojci|složení|összetevők|ingrediente)\b[^:,]{0,45}[:;.]?|\b(?=(?:aqua|water)\b\s*[,/(])',re.I)
+START=re.compile(r'\b(ingredients?|[il1]?n?[gq]redients?|[a-z]{0,6}edients?|sasto[ijl]c[il1]|inhaltsstoffe|inci|ingr[ée]dients?|bestandteile|zutaten|ingredienti|ingredient[eë]n|ingredientes|składniki|sastojci|složení|összetevők|ingrediente)\b[^:,]{0,45}[:;.]?|\b(?=(?:aqua|water)\b\s*[,/(·•-])',re.I)
 DUFT=('linalool','limonene','citronellol','geraniol','coumarin','hexyl cinnamal','benzyl salicylate')
+def teile(x):
+    for z in seg(x):
+        if '-' in z and not isknown(repair(z)): # Bindestrich als Trennzeichen zwischen zwei bekannten Stoffen
+            w=z.split('-')
+            for i in range(1,len(w)):
+                a,b='-'.join(w[:i]).strip(),'-'.join(w[i:]).strip()
+                if len(a)>3 and len(b)>3 and isknown(repair(a)) and isknown(repair(b)): yield a;yield b;break
+            else: yield z
+        else: yield z
 def fromtext(t):
-    t=re.sub(r'(?<=[a-zA-Z])-\s*\n\s*(?=[a-z])','',t);t=re.sub(r'\s*\n\s*',' ',t);best=[]
+    # Typische Lesefehler: ! und | statt l, hochgestellte Zeichen hinter Bio-Zutaten, Cl statt CI
+    t=re.sub(r'(?<=[A-Za-z])[!|](?=[a-z ])','l',t);t=re.sub(r"[*°™®’‘”“\"']+(?=\s*[,.\n-])",'',t);t=re.sub(r'(?<=[a-zA-Z])[¹²³]','',t);t=re.sub(r'(?<=[A-Za-z])[.](?=[A-Z])',', ',t);t=re.sub(r'\b[CG][l1|] ?(?=\d{5})','CI ',t)
+    t=re.sub(r'(?<=[a-zA-Z])-[ ]*\n\s*(?=[a-zA-Z])','',t);t=re.sub(r'\s*\n\s*',' ',t);best=[]
     for m in list(START.finditer(t))[:14]:
         out=[];miss=0
         for x in split('x,'+t[m.end():m.end()+2600])[1:] if m.group().strip() else split(t[m.start():m.start()+2600]):
-            for z in seg(x):
+            for z in teile(x):
                 z=repair(z);k=isknown(z)
                 if not k and len(z)>70:miss=9
                 else: out.append((z,k));miss=0 if k else miss+1
@@ -141,8 +165,8 @@ if len(sys.argv)>4:
     for z in open(sys.argv[4],encoding='utf-8'):
         c,i,ing,t=json.loads(z)
         if t and c in names and c not in good:
-            l=fromtext(t)
-            if l and (c not in T or (len(l),ing)>(len(T[c][0]),T[c][1])): T[c]=(l,ing)
+            l=max((fromtext(v) for v in ([y for v in t for y in (v,'\n'.join(v.split('\n')[::-1]))] if isinstance(t,list) else [t])),key=len,default=[])
+            if l and (c not in T or (ing,len(l))>(T[c][1],len(T[c][0]))): T[c]=(l,ing)
     for c,(l,_) in T.items(): good[c]=(names[c][0],l,names[c][1],0);foto.add(c)
     print('aus Fotos',len(foto),'DE',sum(names[c][1] for c in foto))
 order=collections.Counter(z for g in good.values() for z in g[1]);ids={k:i for i,(k,_) in enumerate(order.most_common())}
