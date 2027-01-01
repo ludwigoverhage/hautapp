@@ -111,6 +111,9 @@ test('Strichcode und Name finden Produkte in den lokalen Daten',async()=>{
  assert.equal(F.find('cerave feuchtigkeitscr')[0].id,'cerave');assert.equal(F.guess('LA ROCHE-POSAY\nEFFACLAR\nDUO+M')[0].id,'eff');assert.equal(F.find('xqzzy').length,0);
  // Nur der Name ist bekannt: keine Stoffe, hinter Produkten mit Liste, und nie als ähnliches Produkt vorgeschlagen
  const b=F.byCode('4005808856695');assert.ok(b.bare&&/Nivea/.test(b.n));assert.deepEqual(F.stoffe(b),[]);assert.ok(!F.similar(b).some(x=>x.bare));const r=F.find('nivea',400),i=r.findIndex(x=>x.bare);assert.ok(i<0||r.slice(i).every(x=>x.bare));
+ assert.ok(F.byCode('4005800366307').foto&&!F.byCode('0072140005467').foto);
+ // Herkunft und Land werden gelesen: deutsche Produkte zuerst
+ const z=F.find('balea creme',300).filter(x=>!x.id&&!x.bare);assert.ok(z.some(x=>x.de)&&z.some(x=>!x.de));assert.ok(z.findIndex(x=>!x.de)>z.findLastIndex(x=>x.de));
  // Listen ohne Kommas und überlange Einträge gehen nicht verloren
  assert.ok(F.stoffe(F.byCode('4066447970173')).includes('Urea'))});
 test('Hyaluronsäure wird erkannt, auch vertippt',()=>{for(const o of['Hyaluronsäure','Hyaloronsäure','hyaluron']){assert.equal(term(o).k,'hya');assert.ok(block(pr('cerave'),A({other:o})).length)}

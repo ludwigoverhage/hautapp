@@ -8,7 +8,7 @@ const own=P.map(p=>({id:p.id,n:p.n,w:words(p.n)}));
 const all=()=>D?D.all:own;
 export const loaded=()=>!!D;
 export function load(){return wait??=(async()=>{const J=async f=>{const r=await fetch(U('./daten/'+f));if(!r.ok)throw Error('Produktdaten');return r.json()},[d,b]=await Promise.all([J('obf.json'),J('namen.json').catch(()=>null)]),S=d.stoffe.split('\n'),code=new Map();
- const items=d.produkte.split('\n').map((z,i)=>{const [c,n,de,l]=z.split('\t'),o={code:c,n,de:!!de,l,w:words(n)};code.set(c,o);return o});
+ const items=d.produkte.split('\n').map((z,i)=>{const [c,n,y,l]=z.split('\t'),o={code:c,n,de:y.endsWith('d'),l,w:words(n),foto:y[0]==='f'};code.set(c,o);return o});
  // Nur Strichcode und Name bekannt, die Inhaltsstoffe fehlen: bare. Solche Einträge nie als verträglich werten
  const names=b?.namen?b.namen.split('\n').map(z=>{const [c,n,de]=z.split('\t');return{code:c,n,de:!!de,bare:1,w:words(n)}}).filter(o=>!code.has(o.code)):[];for(const o of names)code.set(o.code,o);
  D={S,items,names,all:[...own,...items,...names],code,index:null,stand:d.stand};return D})().catch(e=>{wait=null;throw e})}

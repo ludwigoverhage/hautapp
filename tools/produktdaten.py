@@ -1,4 +1,5 @@
-# Baut die lokalen Produktdaten: python3 -I produktdaten.py beauty.jsonl.gz products.jsonl.gz ausgabeordner
+# Baut die lokalen Produktdaten: python3 -I produktdaten.py beauty.jsonl.gz products.jsonl.gz ausgabeordner [texte.jsonl]
+# texte.jsonl: Texte der Packungsfotos aus dem offenen Bilddatensatz, siehe tools/fototexte.py
 # Quellen: Open Beauty Facts und Open Products Facts (ODbL), https://static.openfoodfacts.org/data/ bzw. der öffentliche S3-Export.
 import gzip,sys,re,json,collections,html,datetime,os
 def ean(c):
@@ -96,6 +97,54 @@ for i,(c,n,named,t,de,y,src) in enumerate(raw):
         stat['liste',src]+=1
     elif named and not src and not ONLY.search(n) and re.search(r'[A-Za-z]{3}',n) and not re.fullmatch(r'[\d\s]+',n):
         names[c]=(n,de)
+# Produkte ohne Liste: Inhaltsstoffe aus dem gelesenen Text der Packungsfotos
+dele=lambda w:{w}|{w[:i]+w[i+1:] for i in range(len(w))}
+near={}
+for k in known:
+    if len(k)>=8 and cnt[k]>=12:
+        for d in dele(k): near.setdefault(d,k)
+def repair(z):
+    k=z.lower()
+    if isknown(z) or len(k)<8: return z
+    for d in dele(k):
+        if d in near and abs(len(near[d])-len(k))<2 and re.findall(r'\d+',near[d])==re.findall(r'\d+',k): return near[d]
+    return z
+START=re.compile(r'\b(ingredients?|inhaltsstoffe|inci|ingr[ée]dients?|bestandteile|zutaten|ingredienti|ingredient[eë]n|ingredientes|składniki|sastojci|složení|összetevők|ingrediente)\b[^:,]{0,45}[:;.]?|\b(?=(?:aqua|water)\b\s*[,/(])',re.I)
+DUFT=('linalool','limonene','citronellol','geraniol','coumarin','hexyl cinnamal','benzyl salicylate')
+def fromtext(t):
+    t=re.sub(r'(?<=[a-zA-Z])-\s*\n\s*(?=[a-z])','',t);t=re.sub(r'\s*\n\s*',' ',t);best=[]
+    for m in list(START.finditer(t))[:14]:
+        out=[];miss=0
+        for x in split('x,'+t[m.end():m.end()+2600])[1:] if m.group().strip() else split(t[m.start():m.start()+2600]):
+            for z in seg(x):
+                z=repair(z);k=isknown(z)
+                if not k and len(z)>70:miss=9
+                else: out.append((z,k));miss=0 if k else miss+1
+                if miss>=3:break
+            if miss>=3:break
+        while out and not out[-1][1]: out.pop()
+        if sum(k for _,k in out)>sum(k for _,k in best): best=out
+    l=[]
+    for z,_ in best:
+        z=cap(z)[:80]
+        if z not in l: l.append(z)
+    # Stehen im übrigen Text weitere Duftstoffe oder mehrere bekannte Stoffe, ist die Liste abgerissen: verwerfen
+    j=' '.join(l).lower()
+    if any(w in t.lower() and w not in j for w in DUFT): return []
+    if sum(1 for x in {z.lower() for z in split('x,'+t)} if len(x)>7 and x in known and x not in j)>=3: return []
+    return l if len(l)>=6 and best[0][1] and (erste[l[0].lower()]>=12 or re.match(r'(aqua|water|eau)\b',l[0],re.I)) and sum(k for _,k in best)>=.85*len(best) else []
+# Übliche erste Stoffe: fängt eine gelesene Liste anders an, fehlt wahrscheinlich ihr Anfang
+erste=collections.Counter(g[1][0].lower() for g in good.values())
+foto=set()
+if len(sys.argv)>4:
+    T={}
+    for z in open(sys.argv[4],encoding='utf-8'):
+        c,i,ing,t=json.loads(z)
+        if t and c in names and c not in good:
+            l=fromtext(t)
+            if l and (c not in T or (len(l),ing)>(len(T[c][0]),T[c][1])): T[c]=(l,ing)
+    for c,(l,_) in T.items(): good[c]=(names[c][0],l,names[c][1],0);foto.add(c)
+    print('aus Fotos',len(foto),'DE',sum(names[c][1] for c in foto))
 order=collections.Counter(z for g in good.values() for z in g[1]);ids={k:i for i,(k,_) in enumerate(order.most_common())}
 def b36(n):
     s=''
@@ -103,7 +152,7 @@ def b36(n):
         n,r=divmod(n,36);s='0123456789abcdefghijklmnopqrstuvwxyz'[r]+s
         if not n: return s
 out=sys.argv[3];day=datetime.date.today().isoformat()
-P='\n'.join('\t'.join([c,n,('%02d'%(datetime.datetime.fromtimestamp(y,datetime.UTC).year%100))+('d' if de else ''),' '.join(b36(ids[z]) for z in l)]) for c,(n,l,de,y) in good.items())
+P='\n'.join('\t'.join([c,n,('%02d'%(datetime.datetime.fromtimestamp(y,datetime.UTC).year%100) if y else 'f')+('d' if de else ''),' '.join(b36(ids[z]) for z in l)]) for c,(n,l,de,y) in good.items())
 W=sorted((c,v) for c,v in names.items() if c not in good)
 json.dump({'quelle':'Open Beauty Facts und Open Products Facts, ODbL 1.0','stand':day,'stoffe':'\n'.join(ids),'produkte':P},open(os.path.join(out,'obf.json'),'w'),ensure_ascii=False,separators=(',',':'))
 json.dump({'quelle':'Open Beauty Facts, ODbL 1.0','stand':day,'namen':'\n'.join(f'{c}\t{n}'+('\td' if de else '') for c,(n,de) in W)},open(os.path.join(out,'namen.json'),'w'),ensure_ascii=False,separators=(',',':'))
