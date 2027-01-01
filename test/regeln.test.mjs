@@ -106,9 +106,13 @@ test('POD-Neigung: weiter Cremes, aber ohne typische Auslöser, eigene Note',()=
  for(const c of Object.keys(C)){const a=A({c:[c],pod:true});for(const p of[rank(a)[0],base(a),suns(a)[0]])assert.ok(pod(p.list).n>POD,c+' '+p.id+' '+pod(p.list).n)}
  assert.equal(rank(A({c:['unrein'],pod:true}))[0].id,'aze')});
 test('Strichcode und Name finden Produkte in den lokalen Daten',async()=>{
- const f=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>JSON.parse(readFileSync(new URL('../daten/obf.json',import.meta.url)))});await F.load();globalThis.fetch=f;
+ const f=globalThis.fetch;globalThis.fetch=async u=>({ok:true,json:async()=>JSON.parse(readFileSync(new URL(u)))});await F.load();globalThis.fetch=f;
  const o=F.byCode('3337875518451');assert.match(o.n,/Effaclar/);assert.ok(F.stoffe(o).includes('Niacinamide'));assert.equal(F.byCode('0072140005467').n,'Nivea Creme');assert.equal(F.byCode('4000000000000'),undefined);
- assert.equal(F.find('cerave feuchtigkeitscr')[0].id,'cerave');assert.equal(F.guess('LA ROCHE-POSAY\nEFFACLAR\nDUO+M')[0].id,'eff');assert.equal(F.find('xqzzy').length,0)});
+ assert.equal(F.find('cerave feuchtigkeitscr')[0].id,'cerave');assert.equal(F.guess('LA ROCHE-POSAY\nEFFACLAR\nDUO+M')[0].id,'eff');assert.equal(F.find('xqzzy').length,0);
+ // Nur der Name ist bekannt: keine Stoffe, hinter Produkten mit Liste, und nie als ähnliches Produkt vorgeschlagen
+ const b=F.byCode('4005808856695');assert.ok(b.bare&&/Nivea/.test(b.n));assert.deepEqual(F.stoffe(b),[]);assert.ok(!F.similar(b).some(x=>x.bare));const r=F.find('nivea',400),i=r.findIndex(x=>x.bare);assert.ok(i<0||r.slice(i).every(x=>x.bare));
+ // Listen ohne Kommas und überlange Einträge gehen nicht verloren
+ assert.ok(F.stoffe(F.byCode('4066447970173')).includes('Urea'))});
 test('Hyaluronsäure wird erkannt, auch vertippt',()=>{for(const o of['Hyaluronsäure','Hyaloronsäure','hyaluron']){assert.equal(term(o).k,'hya');assert.ok(block(pr('cerave'),A({other:o})).length)}
  assert.ok(pr('toarb').has.includes('hya'));assert.deepEqual(has(parse('Aqua, Sodium Hyaluronate, Hydrolyzed Hyaluronic Acid')),['hya'])});
 

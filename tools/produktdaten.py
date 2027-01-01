@@ -1,51 +1,110 @@
-# Baut den lokalen Auszug aus Open Beauty Facts:
-#   curl -O https://openfoodfacts-ds.s3.eu-west-3.amazonaws.com/en.openbeautyfacts.org.products.csv.gz
-#   python3 tools/produktdaten.py en.openbeautyfacts.org.products.csv.gz daten/obf.json
-import csv,gzip,sys,re,json,collections,html,datetime
-csv.field_size_limit(10**9)
+# Baut die lokalen Produktdaten: python3 -I produktdaten.py beauty.jsonl.gz products.jsonl.gz ausgabeordner
+# Quellen: Open Beauty Facts und Open Products Facts (ODbL), https://static.openfoodfacts.org/data/ bzw. der öffentliche S3-Export.
+import gzip,sys,re,json,collections,html,datetime,os
 def ean(c):
-    c=c.lstrip('0')
+    c=str(c or '').lstrip('0')
     if not c.isdigit() or not 7<=len(c)<=13: return None
-    d=[int(x) for x in c.zfill(13)]
-    return c if sum(v*(3 if i%2 else 1) for i,v in enumerate(d))%10==0 else None
-def clean(t):
+    return c if sum(int(v)*(3 if i%2 else 1) for i,v in enumerate(c.zfill(13)))%10==0 else None
+HEAD=re.compile(r'(ingredients?|inhaltsstoffe|inci|ingr[ée]dients|bestandteile|zutaten|ingredienti|ingredientes|sastojci|składniki|ingredientes)\b[^:]{0,40}:',re.I)
+def split(t):
     t=html.unescape(t).replace('\xad','')
-    m=list(re.finditer(r'(ingredients?|inhaltsstoffe|inci|ingr[ée]dients|bestandteile|zutaten|ingredienti|ingredientes)\b[^:]{0,40}:',t,re.I))
-    if m: t=t[m[0].end():]
-    t=re.sub(r'\s+',' ',t)
-    out=[]
+    m=list(HEAD.finditer(t))
+    if m and len(t)-m[-1].end()>20: t=t[m[0].end():] if len(t)-m[0].end()>20 else t
+    t=re.sub(r'\s+',' ',t);out=[]
+    t=re.sub(r'(?<=[a-zäöü]) - (?=[a-zäöü])','',t) # Trennstriche vom Zeilenende
     for x in re.split(r',(?!\d)|[•·;|●∙]|\.\s+(?=[A-Z])|\s[-–*]\s',t):
-        x=re.sub(r'^[\s*.:\-_]+|[\s*.:_°¹²]+$','',x)
-        x=re.sub(r'\s*[\d.,]+\s*%','',x).strip()
-        if x and len(x)<=80 and re.search(r'[A-Za-z]{2}',x): out.append(x)
+        x=re.sub(r'^[\s*.:\-_]+|[\s*.:_°¹²]+$','',x);x=re.sub(r'\s*[\d.,]+\s*%','',x).strip()
+        if x and re.search(r'[A-Za-z]{2}',x): out.append(x)
     return out
 def cap(x):
-    x=x.lower()
-    x=re.sub(r"(^|[\s/(\-])([a-zà-ü])",lambda m:m[1]+m[2].upper(),x)
+    x=re.sub(r"(^|[\s/(\-])([a-zà-ü])",lambda m:m[1]+m[2].upper(),x.lower())
     return re.sub(r'\b(Ci|Peg|Ppg|Edta|Pca|Np|Ap|Eop|Bht|Bha|Pvm|Vp)\b',lambda m:m[1].upper(),x)
-rows=[];cnt=collections.Counter()
-for x in csv.DictReader(gzip.open(sys.argv[1],'rt',encoding='utf-8',errors='replace'),delimiter='\t',quoting=csv.QUOTE_NONE):
-    c=ean(x['code'] or '');n=re.sub(r'\s+',' ',html.unescape(x['product_name'] or '')).strip()
-    if not c or len(n)<3 or len(x['ingredients_text'] or '')<20: continue
-    l=[];[l.append(k) for k in map(cap,clean(x['ingredients_text'])) if k not in l]
-    if len(l)<3: continue
-    rows.append((c,n,html.unescape(x['brands_en'] or '').split(',')[0].strip(),l,x['last_modified_t'],x['countries_tags'] or '',x['quantity'] or '',int(float(x['unique_scans_n'] or 0))));cnt.update(l)
+def text(x,f):
+    v=(x.get(f) or '').strip()
+    if v: return v
+    for l in ('de','en','fr','es','it','nl','pl','xx'):
+        v=(x.get(f+'_'+l) or '').strip()
+        if v: return v
+    for k,v in x.items():
+        if re.fullmatch(f+'_[a-z]{2}',k) and isinstance(v,str) and v.strip(): return v.strip()
+    return ''
+ONLY=re.compile(r'klopapier|toilettenpapier|toilet paper|spülmittel|waschmittel|müllbeutel|küchenrolle|katzen|hunde|batterie|windeln|reiniger\b|geschirr|weichspüler|kerze|dishwash|detergent|laundry|lessive|toothbrush|zahnbürste|tampon|taschentücher|tissues|wattestäbchen|couches|papier toilette|vaisselle',re.I)
+BAD=re.compile(r'tensid|agents de surface|cellulos[ei]? fib|fibres? de cellulose|polypropyl[eè]ne,|polyéthylène,|zellstoff|surfactants? [<5]|\btensioactif|tensioattivi|tensioactivos',re.I)
+raw=[]
+for src,f in enumerate(sys.argv[1:3]):
+    for l in gzip.open(f,'rt',encoding='utf-8',errors='replace'):
+        try:x=json.loads(l)
+        except ValueError:continue
+        c=ean(x.get('code'))
+        if not c: continue
+        n=re.sub(r'\s+',' ',html.unescape(text(x,'product_name'))).strip();b=html.unescape(x.get('brands') or '').split(',')[0].strip().replace('-',' ')
+        if len(n)<3: n=re.sub(r'\s+',' ',html.unescape(text(x,'generic_name'))).strip()
+        named=len(n)>=3
+        if b and (not named or b.lower().replace(' ','') not in n.lower().replace(' ','').replace('-','')): n=(b.title()+' '+(n if named else '')).strip()
+        q=(x.get('quantity') or '').strip()
+        if not named and n: n+=(' '+q if q else '')+' (Name fehlt)'
+        raw.append((c,n[:90].replace('\t',' '),named,text(x,'ingredients_text'),'en:germany' in (x.get('countries_tags') or []),int(x.get('last_modified_t') or 0),src))
+# Häufige Stoffnamen aus sauber getrennten Listen sind das Wörterbuch für Listen ohne Kommas
+cnt=collections.Counter();lists={}
+for i,r in enumerate(raw):
+    if len(r[3])>=20:
+        s=split(r[3]);lists[i]=s
+        if len(s)>4: cnt.update({x.lower() for x in s if len(x)<=60})
 known={k for k,v in cnt.items() if v>=5}
-good=[r for r in rows if sum(i in known for i in r[3])>=.6*len(r[3])]
-print('mit Liste',len(rows),'lesbar',len(good),'davon Deutschland',sum('germany' in r[5] for r in good))
-ids={};names=[]
-def iid(k):
-    if k not in ids: ids[k]=len(names);names.append(k)
-    return ids[k]
-order=collections.Counter(i for r in good for i in r[3])
-for k,_ in order.most_common(): iid(k)
-b36=lambda n:(lambda f:f(f,n))(lambda f,n:'0123456789abcdefghijklmnopqrstuvwxyz'[n] if n<36 else f(f,n//36)+'0123456789abcdefghijklmnopqrstuvwxyz'[n%36])
-seen={};lines=[]
-for c,n,b,l,t,co,q,sc in good:
-    if c in seen: continue
-    seen[c]=1
-    b=b.replace('-',' ').title()
-    nm=n if not b or b.lower().replace(' ','') in n.lower().replace(' ','').replace('-','') else b+' '+n
-    lines.append('\t'.join([c,nm[:90].replace('\t',' '),'d' if 'germany' in co else '',' '.join(b36(iid(i)) for i in l)]))
-open(sys.argv[2],'w').write(json.dumps({'quelle':'Open Beauty Facts, ODbL 1.0','stand':datetime.date.today().isoformat(),'stoffe':'\n'.join(names),'produkte':'\n'.join(lines)},ensure_ascii=False,separators=(',',':')))
-print(len(lines),'Produkte',len(names),'Stoffe')
+single={k for k in known if ' ' not in k and cnt[k]>=12}
+MAXW=9
+key=lambda z:re.sub(r'\s+',' ',re.sub(r'\([^)]*\)?|["*)]',' ',z.lower())).strip()
+known2=known|{key(k) for k in known}
+isknown=lambda z:z.lower() in known or key(z) in known2 or any(y.strip() in known2 for y in z.lower().split('/') if len(y)>4)
+def seg(x):
+    """Langen Eintrag in bekannte Stoffnamen zerlegen. Unbekanntes bleibt als eigener Eintrag stehen."""
+    w=x.split()
+    if x.lower() in known or len(w)<3 or len(x)<=45 and len(w)<6: return [x]
+    k=[re.sub(r'^[\W_]+|[.*:;_]+$','',y.lower()) for y in w];N=len(w)
+    best=[(0,0,None)]*(N+1)
+    for i in range(N-1,-1,-1):
+        b=(best[i+1][0],best[i+1][1]-1,(i+1,False))
+        for j in range(i+1,min(N,i+MAXW)+1):
+            s=' '.join(k[i:j])
+            if s in known and (j>i+1 or s in single):
+                v=(best[j][0]+(j-i),best[j][1]-1,(j,True))
+                if v[:2]>b[:2]: b=v
+        best[i]=b
+    if best[0][0]<(.5 if len(x)>80 else .9)*N or best[0][0]<3: return [x]
+    out=[];i=0;buf=[]
+    while i<N:
+        j,ok=best[i][2]
+        if ok:
+            if buf: out.append(' '.join(buf));buf=[]
+            out.append(' '.join(k[i:j]))
+        else: buf.append(w[i])
+        i=j
+    if buf: out.append(' '.join(buf))
+    return [y for y in out if re.search(r'[A-Za-z]{2}',y)]
+good={};names={};stat=collections.Counter()
+for i,(c,n,named,t,de,y,src) in enumerate(raw):
+    l=[]
+    for x in lists.get(i,[]):
+        for z in seg(x):
+            z=cap(z)
+            while len(z)>80: l.append(z[:80]);z=z[80:] # nichts stillschweigend weglassen
+            if z and z not in l: l.append(z)
+    read=sum(isknown(z) for z in l)
+    full=len(l)>=3 and read>=.6*len(l) and read>=3 or len(l) in (1,2) and read==len(l) and len(t)>=8
+    if n and full and not ONLY.search(n) and not BAD.search(t) and not(src and sum(bool(re.match(r'aqua|water|glycerin|parfum|.*(alcohol|oil|extract|acid|stearate|sulfate)\b',z,re.I)) for z in l)<2):
+        if c not in good or good[c][3]<y: good[c]=(n,l,de,y)
+        stat['liste',src]+=1
+    elif named and not src and not ONLY.search(n) and re.search(r'[A-Za-z]{3}',n) and not re.fullmatch(r'[\d\s]+',n):
+        names[c]=(n,de)
+order=collections.Counter(z for g in good.values() for z in g[1]);ids={k:i for i,(k,_) in enumerate(order.most_common())}
+def b36(n):
+    s=''
+    while True:
+        n,r=divmod(n,36);s='0123456789abcdefghijklmnopqrstuvwxyz'[r]+s
+        if not n: return s
+out=sys.argv[3];day=datetime.date.today().isoformat()
+P='\n'.join('\t'.join([c,n,('%02d'%(datetime.datetime.fromtimestamp(y,datetime.UTC).year%100))+('d' if de else ''),' '.join(b36(ids[z]) for z in l)]) for c,(n,l,de,y) in good.items())
+W=sorted((c,v) for c,v in names.items() if c not in good)
+json.dump({'quelle':'Open Beauty Facts und Open Products Facts, ODbL 1.0','stand':day,'stoffe':'\n'.join(ids),'produkte':P},open(os.path.join(out,'obf.json'),'w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'quelle':'Open Beauty Facts, ODbL 1.0','stand':day,'namen':'\n'.join(f'{c}\t{n}'+('\td' if de else '') for c,(n,de) in W)},open(os.path.join(out,'namen.json'),'w'),ensure_ascii=False,separators=(',',':'))
+print('mit Liste',len(good),'DE',sum(g[2] for g in good.values()),dict(stat),'| nur Name',len(W),'DE',sum(v[1] for _,v in W),'| Stoffe',len(ids))
