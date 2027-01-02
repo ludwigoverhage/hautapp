@@ -144,3 +144,11 @@ test('Suche verzeiht Tippfehler und schlägt bei Unsinn nichts vor',async()=>{aw
 test('Gegen Flecken und Unreinheiten am Körper gibt es auch ohne Salicylsäure etwas',()=>{
  for(const c of['unrein','flecken','fettig'])for(const o of[{preg:'ja'},{avoid:['bha']},{avoid:['phen']}]){const r=rank(A({c:[c],area:'koerper',...o}));assert.ok(r[0]?.act,c+JSON.stringify(o));assert.ok(r.every(p=>!block(p,A({c:[c],area:'koerper',...o})).length))}
  assert.ok(rank(A({c:['flecken'],avoid:['phen']}))[0].act)});
+
+test('Parfum mit UV-Filter ist kein Sonnenschutz, Creme ohne Parfum kein Duft',()=>{const z=(n,l)=>{const x={n,list:l.split(', ')};return M.zone(x)||M.role(x)};
+ assert.equal(z('Miss Dior','Alcohol, Parfum, Aqua, Ethylhexyl Methoxycinnamate, Butyl Methoxydibenzoylmethane'),'sonst');
+ assert.equal(z('Karitébutter sans parfum','Butyrospermum Parkii Butter, Tocopherol'),'pflege');
+ assert.equal(z('Déodorant sans parfum','Aqua, Glycerin, Zinc Ricinoleate'),'sonst');
+ assert.equal(z('Sundance Sonnenspray LSF 30','Alcohol, Octocrylene, Parfum, Butyl Methoxydibenzoylmethane'),'sonne')});
+
+test('Überschrift ohne Doppelpunkt zählt nicht als Inhaltsstoff',()=>{assert.deepEqual(parse('Inhaltsstoffe /\\ Aqua, Glycerin, Parfum'),['Aqua','Glycerin','Parfum']);assert.deepEqual(parse('Ingredients: Aqua, Glycerin, Parfum'),['Aqua','Glycerin','Parfum'])});

@@ -79,10 +79,10 @@ const meter=(n,t,w)=>`<div class="score"><span><b>${n}</b> von 10</span><span>${
 function pcheck(){if(!paste.trim())return'';
  const a=st.a,l=parse(paste),pd0=isPod(a)&&l.length>2?pod(l):null,kp=cur?.id&&pr(cur.id),me=mineOf(),h=hits(l,a),pg=a.preg==='ja'?l.filter(x=>PREG.test(x)):[],bad=new Set([...h.flatMap(x=>x.items),...pg]),u=unknown(a),none=!a.avoid.length&&!terms(a.other).length,ok=readable(paste,l),o=has(l);
  const r=ok&&l.length>4?rate(l):null,part=!ok&&!kp,li=(t,x)=>x.length?`<p><b>${t}</b></p><ul>${x.map(y=>`<li>${y.text}${y.items.length?`<span class="s"> (${E(y.items.slice(0,3).join(', '))}${y.items.length>3?' …':''})</span>`:''}</li>`).join('')}</ul>`:'',unsure=shot?l.filter(x=>!inDict(x)&&!bad.has(x)):[];
- const no=bad.size||pd0&&pd0.n<=POD,mid=part||none||cur?.src===2||u.length;
- return`<div class="card"><p class="verdict ${no?'no':mid?'':'yes'}">${ico(no?'nein':mid?'frage':'ok')}<span>${h.length?'Für dich: Meiden':pg.length?'Für dich: Erst nachfragen':part?'Liste unvollständig':none?'Keine Unverträglichkeit angegeben':pd0&&pd0.n<=POD?'Für dich: Eher meiden':cur?.src===2?'Bitte mit der Packung vergleichen':'Nichts Unverträgliches gefunden'}</span></p>`+
+ const vague=cur?.src===2||(shot?unsure.length:cur?.ph),no=bad.size||pd0&&pd0.n<=POD,mid=part||none||vague||u.length;
+ return`<div class="card"><p class="verdict ${no?'no':mid?'':'yes'}">${ico(no?'nein':mid?'frage':'ok')}<span>${h.length?'Für dich: Meiden':pg.length?'Für dich: Erst nachfragen':part?'Liste unvollständig':none?'Keine Unverträglichkeit angegeben':pd0&&pd0.n<=POD?'Für dich: Eher meiden':vague?'Bitte mit der Packung vergleichen':'Nichts Unverträgliches gefunden'}</span></p>`+
  h.map(x=>`<p>Enthält <b>${E(x.name)}</b>, das du nicht verträgst.</p>`).join('')+(pg.length?`<p>In Schwangerschaft und Stillzeit nur nach Rücksprache: <b>${E(pg.join(', '))}</b></p>`:'')+
- (part?'<p>Trenne die Stoffe mit Kommas und füge die ganze Liste ein.</p>':bad.size||none?'':cur?.src===2?'<p>In der gelesenen Liste steht keiner deiner Stoffe. Sie kann aber Lücken haben.</p>':'<p>Keiner deiner Stoffe wurde erkannt. Wirf zur Sicherheit selbst einen Blick auf die Packung.</p>')+
+ (part?'<p>Trenne die Stoffe mit Kommas und füge die ganze Liste ein.</p>':bad.size||none?'':vague?'<p>In der gelesenen Liste steht keiner deiner Stoffe. Sie kann aber Lücken haben.</p>':'<p>Keiner deiner Stoffe wurde erkannt. Wirf zur Sicherheit selbst einen Blick auf die Packung.</p>')+
  (u.length?`<p><b>Nicht sicher geprüft:</b> ${E(u.join(', '))}</p>`:'')+
  (r?r.wash?'<p class="s">Reinigungsprodukte bekommen keine Note.</p>':meter(r.n,'Allgemeine Note',r.wort):'')+(pd0?`${meter(pd0.n,'Note bei POD-Neigung',pd0.n>7?'Passt eher':pd0.n>POD?'Mit Vorsicht':'Eher meiden')}${pd0.minus.length?`<ul>${pd0.minus.map(y=>`<li>${y.text}</li>`).join('')}</ul>`:''}`:'')+
  (shot?`<p class="s">Vom Foto gelesen, einzelne Wörter können falsch sein oder fehlen.</p>`:cur?.src===2?'<p class="s">Liste automatisch von einem Packungsfoto bei Open Beauty Facts gelesen. Einzelne Stoffe können falsch sein oder fehlen, vergleiche sie mit deiner Packung.</p>':cur?.src?'<p class="s">Liste aus Open Beauty Facts, sie kann veraltet sein.</p>':'')+
@@ -122,7 +122,7 @@ const putin=o=>{let m=st.mine.find(x=>o.id?x.id===o.id:o.code&&x.code===o.code);
 function plist(){const l=q.trim().length>1?F.find(q,10):found,v=!l.length&&F.loaded()&&q.trim().length>3?F.suggest(q):[];if(v.length)return`<p class="s"><b>Genau so nicht gefunden.</b> Meinst du eins davon?</p>`+v.map(prow).join('');return l.length?l.map(prow).join(''):q.trim().length>1?`<p class="s">${F.loaded()?'Nichts gefunden. Fotografiere die Inhaltsstoffe.':nodata?'Die Produktdaten ließen sich nicht laden. Dafür brauchst du einmal Internet.':'Produktdaten werden geladen …'}</p>`:''}
 const mineOf=()=>cur&&st.mine.find(x=>cur.id?x.id===cur.id:cur.code?x.code===cur.code:x.u===cur.u);
 // Produkt aus der Suche oder über den Strichcode öffnen
-function open(o){if(o.bare){cur={code:o.code,n:o.n,bare:o.n};paste='';mname=o.n;shot=false;q='';found=[];return}cur=o.id?{id:o.id,n:o.n}:{code:o.code,n:o.n,u:o.u,src:o.l?o.foto?2:1:0};paste=(o.id?pr(o.id).list:o.l?F.stoffe(o):o.list).join(', ');mname=o.n;shot=false;q='';found=[]}
+function open(o){if(o.bare){cur={code:o.code,n:o.n,bare:o.n};paste='';mname=o.n;shot=false;q='';found=[];return}cur=o.id?{id:o.id,n:o.n}:{code:o.code,n:o.n,u:o.u,ph:o.ph,src:o.l?o.foto?2:1:0};paste=(o.id?pr(o.id).list:o.l?F.stoffe(o):o.list).join(', ');mname=o.n;shot=false;q='';found=[]}
 
 const pn=i=>pr(i)?.n||'früheres Produkt';
 const LT={gut:'Gut vertragen',leicht:'Leicht gereizt',stark:'Brennt oder juckt stark',hilft:'Creme hilft',kaum:'Creme hilft kaum',schlecht:'Haut ist schlechter geworden'};
@@ -146,10 +146,10 @@ st.tried.length?'Ohne Erfolg probiert: '+st.tried.map(pn).join(', '):'',
 const report=t=>`<div class="card">${t?'<h2>Bericht für die Hautarztpraxis</h2>':''}<pre id="rep">${E(rtext())}</pre><div class="row"><button class="alt" data-do="copy">Bericht kopieren</button></div></div>`;
 
 const app=document.getElementById('app'),nv=document.getElementById('navi');
-function draw(top){const w=info||!st.ok,q=st.step<4,d=!q&&st.a.flags.length,pl=!w&&!q&&!d;
+function draw(top,quiet){const w=info||!st.ok,q=st.step<4,d=!q&&st.a.flags.length,pl=!w&&!q&&!d;
  app.innerHTML=(info?privacy():!st.ok?start():q?quiz():d?doctor():{heute:plan,creme:result,produkte:prods,verlauf:diary}[st.tab]())+(q&&!w?'':`<p class="s foot">Testversion für Kosmetik, nicht ärztlich geprüft. Ersetzt keinen Arzt.</p>`);
  app.className=w?'start':q?'quiz':'';nv.innerHTML=pl?`<nav aria-label="Bereiche">${[['heute','Heute'],['creme','Schrank'],['produkte','Scannen'],['verlauf','Mehr']].map(([k,t])=>`<button data-tab="${k}" ${st.tab===k?'aria-current="page"':''}>${ico(k)}<span>${t}</span></button>`).join('')}</nav>`:'';
- save();if(top)scrollTo(0,0);note()}
+ if(!quiet)save();if(top)scrollTo(0,0);note()}
 // Zurück-Taste des Handys: geht eine Ansicht zurück, statt die App zu verlassen
 let last='';
 const spot=()=>({gen:st.g,step:st.step,tab:st.tab,sub,info,cur,paste,mname,shot,q}),view=x=>[x.gen,x.step<4?'q'+x.step:x.tab+x.sub+(x.tab==='produkte'&&(x.cur?.n||x.shot)?x.cur?.n||'foto':''),x.info,!!st.ok].join('|');
@@ -160,7 +160,7 @@ let shown=today();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shown!==today()){shown=today();st.day=null;if(st.ok&&st.step===4&&st.tab==='heute'&&!info)draw()}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const D=b.dataset,a=st.a;let top=0;
  if(D.do!=='wipe')delete st.ask;
- if(D.log===undefined)msg='';if(D.keep===undefined)busy='';
+ if(D.log===undefined)msg='';if(D.keep===undefined&&!reading)busy='';
  if(D.set){const k=D.set,v=D.v;if(k==='avoid'||k==='flags'||k==='c'){a[k]=a[k].includes(v)?a[k].filter(x=>x!==v):[...a[k],v];if(k==='flags')a.noflag=false}else if(k==='pod')a.pod=!a.pod;else if(k==='noflag'){a.noflag=!a.noflag;if(a.noflag)a.flags=[]}else a[k]=v}
  else if(D.do==='next'){if(st.step===0&&!a.type&&a.c.includes('fettig'))a.type=a.c.includes('trocken')?'misch':'oelig';if(st.step===2)for(const{k}of terms(a.other).map(term))if(k&&!a.avoid.includes(k))a.avoid.push(k);st.step++;top=1;if(st.step===4&&!st.pick)st.tab='creme';if(st.step===4&&st.pick){/* Angaben geändert: Plan nur behalten, wenn er noch passt */
    if(a.flags.length||!rank(a).some(p=>p.id===st.pick)){st.pick=null;st.pause=false;st.fu=null;st.check=null;st.tab='creme'}else st.tab='heute'}}
@@ -171,25 +171,25 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(D.do==='edit'){st.step=0;top=1}
  else if(D.pick){if(D.pick!==st.pick){if(st.pick&&['kaum','schlecht'].includes(st.fu)&&!st.tried.includes(st.pick))st.tried.push(st.pick);st.pick=D.pick;st.start=today();st.pause=false;st.fu=null;plancheck()}st.tab='heute';st.day=null;top=1}
  else if(D.sub!==undefined){sub=D.sub;top=1}
- else if(D.tab){st.tab=D.tab;sub='';if(cur?.n||shot){paste='';mname='';shot=false;cur=null}if(D.tab==='produkte')F.load().then(()=>{const o=document.getElementById('plist');if(o)o.innerHTML=plist()}).catch(()=>{});st.day=null;top=1}
+ else if(D.tab){st.tab=D.tab;sub='';if((cur?.n||shot)&&!(fresh&&D.tab==='produkte')&&!reading){paste='';mname='';shot=false;cur=null}fresh=false;if(D.tab==='produkte')F.load().then(()=>{const o=document.getElementById('plist');if(o)o.innerHTML=plist()}).catch(()=>{});st.day=null;top=1}
  else if(D.jump)opened.add('m'+D.jump);
  else if(D.day)st.day=D.day;
  else if(D.done){if(st.done[D.done])delete st.done[D.done];else st.done[D.done]=1}
- else if(D.log){st.log.push({d:today(),r:D.log,p:st.pick});if(D.log==='gut')msg='Notiert. Bleib bei deinem Plan.';else{st.pause=true;msg=D.log==='stark'?'Notiert. Spül das Produkt ab und trag es nicht mehr auf. Wird es schlimmer, geh zum Arzt. Bei Atemnot oder Schwellung im Gesicht ruf 112.':'Notiert. Das Produkt ist jetzt pausiert.'}}
+ else if(D.log){if(!st.log.some(l=>l.d===today()&&l.r===D.log&&l.p===st.pick))st.log.push({d:today(),r:D.log,p:st.pick});if(D.log==='gut')msg='Notiert. Bleib bei deinem Plan.';else{st.pause=true;msg=D.log==='stark'?'Notiert. Spül das Produkt ab und trag es nicht mehr auf. Wird es schlimmer, geh zum Arzt. Bei Atemnot oder Schwellung im Gesicht ruf 112.':'Notiert. Das Produkt ist jetzt pausiert.'}}
  else if(D.do==='resume'){st.pause=false;st.start=today();st.fu=null;plancheck()}
  else if(D.do==='longer'){st.fu=null;st.check=add(today(),14)}
  else if(D.do==='pclear'){paste='';mname='';shot=false;busy='';cur=null;top=1}
  else if(D.hit){const o=D.hit[0]==='i'?{id:D.hit.slice(1),n:pr(D.hit.slice(1)).n}:F.byCode(D.hit.slice(1));if(o){open(o);busy='';st.tab='produkte';top=1}}
  else if(D.add){const o=D.add[0]==='i'?{id:D.add.slice(1)}:F.byCode(D.add.slice(1));if(o?.bare||o?.foto){open(o);st.tab='produkte';top=1}else if(o){const m=putin(o);msg=item(m).n+' ist im Schrank.'}}
- else if(D.keep){let m=mineOf();if(!m){const l=parse(paste);if(!cur?.id)learn(l);m={u:uid(),...(cur?.id?{id:cur.id}:{n:mname.trim()||'Produkt '+(st.mine.length+1),list:l,...(cur?.code?{code:cur.code}:{})})};st.mine.push(m);cur={...cur,n:item(m).n,u:m.u};shot=false}
+ else if(D.keep){let m=mineOf();if(!m){const l=parse(paste),ph=shot&&l.some(x=>!inDict(x));if(!cur?.id)learn(l);m={u:uid(),...(cur?.id?{id:cur.id}:{n:mname.trim()||'Produkt '+(st.mine.length+1),list:l,...(ph?{ph:1}:{}),...(cur?.code?{code:cur.code}:{})})};st.mine.push(m);cur={...cur,n:item(m).n,u:m.u,ph:m.ph};shot=false}
   if(D.keep==='use'){m.use=1;m.d=today();if(m.ok===0)delete m.ok}else{const v=+D.keep;if(m.ok===v)delete m.ok;else m.ok=v}
   busy=!m.use&&m.ok!=null?'Gemerkt.':'';if(D.keep==='use')top=1;if(!m.use&&m.ok==null){st.mine.splice(st.mine.indexOf(m),1);if(!cur.id&&!cur.code)cur=null}}
  else if(D.force){const m=st.mine.find(x=>x.u===D.force),r=role(item(m));st.mine.forEach(x=>{const y=item(x);if(x.f&&y.list&&role(y)===r)delete x.f});m.f=1;if(st.pick&&role(item({id:st.pick}))===r){st.pick=null;st.pause=false;st.fu=null;st.check=null}msg=E(item(m).n)+' steht jetzt im Plan.'}
  else if(D.bad){const m=st.mine.find(x=>x.u===D.bad);if(m.ok===0)delete m.ok;else m.ok=0}
- else if(D.see){const m=st.mine.find(x=>x.u===D.see),x=item(m);cur=m.id?{id:m.id,n:x.n}:{code:m.code,n:x.n,u:m.u};paste=x.list.join(', ');mname=x.n;shot=false;st.tab='produkte';top=1}
+ else if(D.see){const m=st.mine.find(x=>x.u===D.see),x=item(m);cur=m.id?{id:m.id,n:x.n}:{code:m.code,n:x.n,u:m.u,ph:m.ph};paste=x.list.join(', ');mname=x.n;shot=false;st.tab='produkte';top=1}
  else if(D.do==='unpick'){st.pick=null;st.pause=false;st.fu=null;st.check=null}
  else if(D.stop){const m=st.mine.find(x=>x.u===D.stop);m.use=0;if(m.ok==null)st.mine.splice(st.mine.indexOf(m),1)}
- else if(D.drop)st.mine.splice(+D.drop,1);
+ else if(D.drop){const m=st.mine[+D.drop];if(m?.use)delete m.ok;else st.mine.splice(+D.drop,1)}
  else if(D.avoid){const v=D.avoid;if(v[0]==='§'){if(!a.avoid.includes(v.slice(1)))a.avoid.push(v.slice(1))}else a.other=[a.other.trim(),v].filter(Boolean).join(', ');const old=st.pick;recheck();if(old&&!st.pick){st.tab='creme';msg='Deine bisherige Creme enthält diesen Stoff. Hier ist eine neue Empfehlung.';top=1}}
  else if(D.fu){st.log.push({d:today(),r:D.fu,p:st.pick});if(D.fu==='hilft'){plancheck();msg='Schön. Bleib bei deinem Plan.'}else{st.fu=D.fu;if(D.fu==='schlecht')st.pause=true}top=1}
  else if(D.del)st.photos.splice(+D.del,1);
@@ -200,25 +200,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  const sel=Object.entries(D).map(([k,v])=>`[data-${k}="${v}"]`).join('');draw(top);if(D.jump)document.querySelector(`[data-k="m${D.jump}"]`)?.scrollIntoView({block:'center'});if(!top)document.querySelector('button'+sel)?.focus({preventScroll:true})});
 document.addEventListener('input',e=>{if(e.target.id==='other'){st.a.other=e.target.value;save();document.getElementById('ohint').innerHTML=ohint()}if(e.target.id==='mname')mname=e.target.value;if(e.target.id==='inci'){paste=e.target.value;cur=cur?.code&&!cur.src?cur:null;if(!paste.trim())shot=false;document.getElementById('pcheck').innerHTML=pcheck()}if(e.target.id==='q'){q=e.target.value;found=[];note();const u=()=>{const o=document.getElementById('plist');if(o)o.innerHTML=plist()};u();if(!F.loaded()){nodata=false;F.load().then(u).catch(()=>{nodata=true;u()})}}});
 document.addEventListener('change',e=>{const u=e.target.dataset?.art;if(!u)return;const m=st.mine.find(x=>x.u===u);m.art=e.target.value;delete m.f;draw()});
-let nodata=false,reading=false;
+// fresh: Foto wurde fertig gelesen, während man auf einer anderen Seite war
+let nodata=false,reading=false,fresh=false;
 // Strichcode suchen, bei Bedarf noch einmal aufgehellt und gedreht
-async function scan(T,c){const g=x=>F.barcode(x.getContext('2d').getImageData(0,0,x.width,x.height)).catch(e=>(console.warn(e),null));let r=await g(c);if(r)return r;const b=T.bright(c);return await g(b)||await g(T.turn(b,90))}
+async function scan(T,c){const g=x=>F.barcode(x.getContext('2d').getImageData(0,0,x.width,x.height)).catch(e=>(console.warn(e),null));let r=await g(c);if(r)return r;const b=T.bright(c);r=await g(b);if(!r){const t=T.turn(b,90);r=await g(t);T.free(t)}T.free(b);return r}
 // Mehrere Fotos auf einmal: nur Strichcodes, der Rest wird einzeln fotografiert
 async function many(fs){reading=true;msg='';let ok=0,no=0,i=0;const T=await import('./foto.js'),say=t=>{busy=t;const o=document.getElementById('ostat');if(o)o.innerHTML=`<b>${E(t)}</b>`};
- try{await F.load();for(const f of fs){say(`Foto ${++i} von ${fs.length} wird geprüft …`);try{const c=await T.shrink(f),code=await scan(T,c),m=code&&st.mine.find(x=>x.code===code),o=code&&F.byCode(code);if(m||o&&!o.bare&&!o.foto){if(m){m.use=1;m.d??=today()}else putin(o);ok++}else no++}catch(x){console.warn(x);no++}}
+ try{await F.load();for(const f of fs){say(`Foto ${++i} von ${fs.length} wird geprüft …`);try{const c=await T.shrink(f),code=await scan(T,c);T.free(c);const m=code&&st.mine.find(x=>x.code===code),o=code&&F.byCode(code);if(m||o&&!o.bare&&!o.foto){if(m){m.use=1;m.d??=today()}else putin(o);ok++}else no++}catch(x){console.warn(x);no++}}
   busy=`${ok} von ${fs.length} Fotos erkannt.`+(no?` ${no===1?'Eins fehlt':no+' fehlen'} noch. Fotografiere sie einzeln, am besten zuerst den Strichcode.`:'')}
  catch(x){busy='Die Produktdaten ließen sich nicht laden. Prüf deine Internetverbindung.'}
  reading=false;save();if(st.tab==='produkte'&&!info&&st.step===4)draw(1)}
 // Ein Foto, drei Wege: erst Strichcode, dann Inhaltsstoffe, dann Name der Vorderseite
-document.addEventListener('change',async e=>{const f=e.target.id==='pack'&&e.target.files[0];if(!f||reading)return;if(e.target.files.length>1)return many([...e.target.files]);reading=true;const say=t=>{busy=t;const o=document.getElementById('ostat');if(o)o.innerHTML=`<b>${E(t)}</b>`};say('Foto wird geprüft …');
- const keep=cur?.code&&!cur.src&&(!cur.n||cur.bare)?cur:null;paste='';cur=null;found=[];q='';mname='';shot=false;
- try{const T=await import('./foto.js'),c=await T.shrink(f),data=F.load().catch(()=>null),code=await scan(T,c);await data;
+document.addEventListener('change',async e=>{const f=e.target.id==='pack'&&e.target.files[0];if(!f)return;if(reading){e.target.value='';const o=document.getElementById('ostat');if(o)o.innerHTML='<b>Das letzte Foto wird noch gelesen. Bitte kurz warten.</b>';return}if(e.target.files.length>1)return many([...e.target.files]);reading=true;const say=t=>{busy=t;const o=document.getElementById('ostat');if(o)o.innerHTML=`<b>${E(t)}</b>`};say('Foto wird geprüft …');
+ const keep=cur?.code&&!cur.src&&(!cur.n||cur.bare)?cur:null;paste='';cur=null;found=[];q='';mname='';shot=false;let pic0;
+ try{const T=await import('./foto.js'),c=await T.shrink(f);pic0=()=>T.free(c);const data=F.load().catch(()=>null),code=await scan(T,c);await data;
   if(code){const m=st.mine.find(x=>x.code===code),o=m||F.byCode(code);if(o){open(m?{...m}:o);say('')}else{cur={code,n:''};say(F.loaded()?'Strichcode erkannt, aber das Produkt ist noch nicht dabei. Fotografiere jetzt die Inhaltsstoffe, dann merkt es sich die App.':'Die Produktdaten ließen sich nicht laden. Prüf deine Internetverbindung.')}}
-  else{const p=n=>say(n?`Foto wird gelesen, ${Math.round(n*100)} %`:'Texterkennung wird geladen …');const good=l=>l.length>4&&l.filter(x=>inDict(x)||has([x]).length).length>=l.length*.25,w=T.skew(c);let t=await T.read(w?T.turn(c,w):c,p),l=fix(parse(t));if(w&&!good(l)){const t2=await T.read(c,p),l2=fix(parse(t2));if(good(l2)){t=t2;l=l2}else t+='\n'+t2}
-   if(good(l)){paste=l.join(', ');shot=true;if(keep){cur={code:keep.code,n:'',bare:keep.bare};mname=keep.bare||''}say('')}
+  else{const p=n=>say(n?`Foto wird gelesen, ${Math.round(n*100)} %`:'Texterkennung wird geladen …');const good=l=>l.length>4&&l.filter(x=>inDict(x)||has([x]).length).length>=l.length*.25,w=T.skew(c);const cw=w?T.turn(c,w):c;let t=await T.read(cw,p),l=fix(parse(t));if(w)T.free(cw);if(w&&!good(l)){const t2=await T.read(c,p),l2=fix(parse(t2));if(good(l2)){t=t2;l=l2}else t+='\n'+t2}
+   if(good(l)){paste=l.join(', ');shot=true;if(keep){cur={code:keep.code,n:'',bare:keep.bare};mname=keep.bare||''}else{cur=null;mname=''}say('')}
    else{found=F.guess(t);if(found.length<3){t+='\n'+await T.read(c,p,'11');found=F.guess(t)}if(keep){if(keep.bare){found=[];cur=keep;mname=keep.bare}else cur={code:keep.code,n:''}}say(found.length?'Meinst du eins davon? Tippe es an.':'Darauf konnte die App nichts erkennen. Geh näher ran, achte auf Licht und fotografiere den Strichcode oder nur die Inhaltsstoffe.')}}}
  catch(x){console.warn(x);say(x.message==='Bild'?'Dieses Bild konnte nicht geöffnet werden.':'Das Foto ließ sich nicht lesen. Prüf deine Internetverbindung oder such den Namen.')}
- reading=false;if(st.tab==='produkte'&&!info&&st.step===4)draw(!!cur?.n||shot)});
+ pic0?.();reading=false;if(st.tab==='produkte'&&!info&&st.step===4)draw(!!cur?.n||shot);else fresh=true});
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)opened[e.target.open?'add':'delete'](k)},true);
 document.addEventListener('change',e=>{const f=e.target.id==='foto'&&e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{const z=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*z;c.height=im.height*z;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);st.photos.push({d:today(),src:c.toDataURL('image/jpeg',.75)});msg=save()?'Foto gespeichert.':'Foto ist nur bis zum Schließen da, der Speicher ist voll oder gesperrt.';draw()};
@@ -232,6 +233,8 @@ function boot(d){try{const s=d?.st||JSON.parse(localStorage.getItem(K));if(s?.v=
  if(st.pick&&!st.check)st.check=add(st.start,wait(pr(st.pick),st.a.c));draw()}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;if(st.tab==='verlauf')draw()});
+// In einem zweiten Tab geändert: den neuen Stand übernehmen, statt ihn später zu überschreiben
+addEventListener('storage',e=>{if(e.key!==K&&e.key!==null)return;try{const s=JSON.parse(localStorage.getItem(K));if(!s){if(st.ok){st=NEW();cur=null;paste='';info=false;draw(1,1)}return}if(s.v!==1)return;st={...NEW(),...s,step:st.step,tab:st.tab,day:st.day};if(!reading&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))draw(0,1)}catch(x){}});
 addEventListener('hashchange',()=>{info=location.hash==='#datenschutz';draw(1)});
 // Offline-Betrieb nur auf eigener Adresse, nicht in einer eingebetteten Vorschau
 if('serviceWorker'in navigator&&self===top)navigator.serviceWorker.register('./sw.js').catch(()=>{});

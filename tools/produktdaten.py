@@ -38,7 +38,7 @@ for src,f in enumerate(sys.argv[1:3]):
         except ValueError:continue
         c=ean(x.get('code'))
         if not c: continue
-        n=re.sub(r'\s+',' ',html.unescape(text(x,'product_name'))).strip();b=html.unescape(x.get('brands') or '').split(',')[0].strip().replace('-',' ')
+        n=re.sub(r'\s+',' ',re.sub(r'[\x00-\x1f\x7f-\x9f\u200b-\u200f\ufeff\ufffc\ufffd]','',html.unescape(text(x,'product_name')))).strip();b=html.unescape(x.get('brands') or '').split(',')[0].strip().replace('-',' ')
         if len(n)<3: n=re.sub(r'\s+',' ',html.unescape(text(x,'generic_name'))).strip()
         named=len(n)>=3
         if b and (not named or b.lower().replace(' ','') not in n.lower().replace(' ','').replace('-','')): n=(b.title()+' '+(n if named else '')).strip()

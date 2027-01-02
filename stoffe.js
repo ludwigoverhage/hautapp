@@ -37,7 +37,7 @@ const SY=[['duft',/parf[uü]m|duft|fragrance|[äa]therische/],['urea',/^urea|har
 
 export const parse=t=>{let s=String(t).replace(/­/g,'').replace(/^[\s\S]*?\b(ingredients|inhaltsstoffe|inci|bestandteile|zusammensetzung)\b[^:]{0,40}:/i,'');
  const comma=(s.match(/,(?!\d)|[•·;|●]/g)||[]).length;if(comma>1)s=s.replace(/-\s*\n\s*/g,'-').replace(/\s*\n\s*/g,' ');
- return s.split(/,(?!\d)|[•·;|●\n]|\.\s+(?=[A-Z])/).map(x=>x.replace(/\s+/g,' ').replace(/^[\s*.\-]+|[\s*.]+$/g,'')).filter(x=>x&&!/^\d+$/.test(x))};
+ return s.split(/,(?!\d)|[•·;|●\n]|\.\s+(?=[A-Z])/).map(x=>x.replace(/\s+/g,' ').replace(/^\W*(inhaltsstoffe|ingredients|ingrédients|inci)\b(?!-)[^a-zäöü0-9]*/i,'').replace(/^[\s*.\-]+|[\s*.]+$/g,'')).filter(x=>x&&!/^\d+$/.test(x))};
 export const terms=t=>String(t||'').split(/[,;\n]+|\s+und\s+/i).map(x=>x.trim()).filter(x=>x.length>1&&!/^(keine?|nichts|nein|unbekannt)$/i.test(x));
 let vocab=[];export const learn=l=>{vocab=[...new Set([...vocab,...l.map(x=>x.toLowerCase())])]};
 // Ein eingetippter Begriff wird zu {t, re, known, k}
